@@ -29,8 +29,8 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.7.9.0"  # single source of truth — bump here, nowhere else
-LAST_UPDATED = "2026-11-17"  # date of the latest feature release (YYYY-MM-DD)
+VERSION = "0.7.9.1"  # single source of truth — bump here, nowhere else
+LAST_UPDATED = "2026-11-25"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
 
@@ -880,6 +880,31 @@ class FolderLauncherApp:
         save_store(self.store)
         self._refresh_tree()
 
+    def edit_folder_name(self, event=None):
+        item_id = self._selected_item()
+        if item_id is None:
+            return
+        cat_index, entry_index = self._locate(item_id)
+        if entry_index is None:
+            messagebox.showinfo(APP_NAME, "Select a folder (not a category) to edit its name.")
+            return
+        entry = self.store["categories"][cat_index]["entries"][entry_index]
+        old_name = entry["name"]
+        new_name = simpledialog.askstring(
+            APP_NAME, "Edit folder name:", initialvalue=old_name, parent=self.parent
+        )
+        if new_name is None:  # cancelled
+            return
+        new_name = new_name.strip()
+        if not new_name:
+            messagebox.showwarning(APP_NAME, "Folder name cannot be empty.")
+            return
+        if new_name == old_name:
+            return
+        entry["name"] = new_name
+        save_store(self.store)
+        self._refresh_tree()
+
     def open_selected(self, event=None):
         item_id = self._selected_item()
         if item_id is None:
@@ -981,6 +1006,7 @@ class FolderLauncherApp:
             self.menu.add_command(label="Open in Explorer", command=self.open_selected)
             self.menu.add_command(label="Copy to clipboard", command=self.copy_path)
             self.menu.add_command(label="Change category…", command=self.change_category)
+            self.menu.add_command(label="Edit folder name…", command=self.edit_folder_name)
             self.menu.add_command(label="Remove entry", command=self.remove_selected)
         else:  # a category
             self.menu.add_command(label="Rename category…", command=self.rename_category)

@@ -1,6 +1,6 @@
 # AI Project State
 
-Last updated: 2026-11-17 · **v0.7.9.0** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
+Last updated: 2026-11-25 · **v0.7.9.1** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
 Schemas, icon engine, dialogs, tab internals, backup format, Tk gotchas and the venv recipe: `docs/architecture.md`. Headless-testing recipe and per-run coverage: `docs/testing.md`.
 
 ## Project Overview
@@ -59,7 +59,7 @@ Uncommitted since HEAD `de2136c`; checks for both features in `docs/testing.md`.
 
 - **Backup — `backup.py` plus Settings "Export data…" / "Import data…"** — one dated `.zip`: manifest, both data JSONs, `settings.json` (reference only) and every app icon with its recorded path. Import writes only where the target folder exists, skips identical icons, refuses path tricks, and reports skips.
 - **Folder Launcher "Copy to clipboard" context item** (`copy_path`) — copies the selected entry's path; category rows and no selection do nothing; confirms in the status line rather than a dialog.
-- Version → **0.7.9.0** with `LAST_UPDATED = "2026-11-17"`; README H1 and About examples bumped in the same change.
+- Version → **0.7.9.1** with `LAST_UPDATED = "2026-11-25"`; README H1 and About examples bumped in the same change.
 
 ## Immediate Next Actions
 
