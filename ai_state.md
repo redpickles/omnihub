@@ -1,6 +1,6 @@
 # AI Project State
 
-Last updated: 2026-12-13 · **v0.7.9.2** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
+Last updated: 2026-12-13 · **v0.7.9.3** · single-window Tk desktop app · project root `D:\_Apps\Utils\omnihub`.
 Deep detail (schemas, icon engine, dialogs, backup format, Tk gotchas, venv recipe): `docs/architecture.md`; headless-testing recipe and per-run coverage: `docs/testing.md`.
 
 ## Project Overview
@@ -55,10 +55,10 @@ Detail in `docs/architecture.md`:
 
 ## Latest Session Delta
 
-Uncommitted since HEAD `1c8bb76`; checks for this feature in `docs/testing.md`.
+Uncommitted since HEAD `304a774` (the 0.7.9.2 exe-icon work is committed).
 
-- **App Launcher — `.exe` embedded icons** — `_icon_for` tries `load_exe_icon_image()` first for `.exe` paths: a stdlib PE resource walk (RT_GROUP_ICON/RT_ICON, string-named groups included) reassembles an in-memory ICO that the existing decoders render; the twin/favicon chain is unchanged for everything else and for backups. Also fixes a latent DIB bug: the DWORD-aligned AND mask sits *after* the color rows, so row count comes from mask candidates while color stride stays `w*4`.
-- Version → **0.7.9.2** with `LAST_UPDATED = "2026-12-13"`; README H1, icon rule and About examples bumped in the same change.
+- **App Launcher — launch apps with their own folder as working directory** — new module-level `start_file(path, directory)` (app.py, after `same_path`) calls `ctypes` ShellExecuteW instead of `os.startfile`, which lets the launched program inherit OmniHub's cwd and breaks launchers using relative paths (e.g. ComfyUI's `run_nvidia_gpu.bat`). Folder Launcher keeps `os.startfile` (cwd irrelevant for folders); failure raises `OSError`, as before. Verified headlessly: a probe bat reports `%CD%` equal to the passed directory; missing files raise.
+- Version → **0.7.9.3** (`LAST_UPDATED` stays 2026-12-13); README H1 bumped, App Launcher section documents the launch-cwd behavior.
 
 ## Immediate Next Actions
 

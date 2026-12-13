@@ -20,6 +20,7 @@ Tabs:
   * About — show the app name, version (see VERSION), and last updated date.
 """
 
+import ctypes
 import json
 import os
 import struct
@@ -30,7 +31,7 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.7.9.2"  # single source of truth — bump here, nowhere else
+VERSION = "0.7.9.3"  # single source of truth — bump here, nowhere else
 LAST_UPDATED = "2026-12-13"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
@@ -144,6 +145,21 @@ def save_settings(settings):
 def same_path(a, b):
     """True if two strings name the same file-system path on this machine."""
     return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(b))
+
+
+def start_file(path, directory=None):
+    """Open `path` with its default handler, like a double-click in Explorer.
+
+    Unlike `os.startfile`, the launched program runs with `directory` as its
+    working directory, so files that use relative paths (e.g. ComfyUI's
+    run_nvidia_gpu.bat resolving `.\\python_embeded\\python.exe` against its own
+    folder) work no matter where OmniHub itself lives.
+    """
+    result = ctypes.windll.shell32.ShellExecuteW(
+        None, "open", str(path), None, str(directory) if directory else None, 1
+    )
+    if int(result) <= 32:
+        raise OSError(f"Could not open '{path}' (ShellExecute error {int(result)})")
 
 
 def set_data_folder(folder):
@@ -1529,7 +1545,10 @@ class AppLauncherTab:
         if not os.path.isfile(path):
             messagebox.showwarning(APP_NAME, f"File no longer exists:\n{path}")
             return
-        os.startfile(path)
+        # Launch with the file's own folder as the working directory — the same
+        # cwd a double-click in Explorer gives it. os.startfile would instead
+        # inherit OmniHub's folder and break files that use relative paths.
+        start_file(path, os.path.dirname(path))
 
     def _show_menu(self, event, index):
         self._select(index)

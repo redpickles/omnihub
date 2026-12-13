@@ -1,4 +1,4 @@
-# Version 0.7.9.2
+# Version 0.7.9.3
 
 # OmniHub
 
@@ -26,7 +26,7 @@ Keep track of your frequently used folders — organized by category — and ope
 Shortcuts to frequently used app files, laid out as a grid of icons like an Android home screen: icon on top, label below.
 
 - **Add app…** — browse for an app file (`*.exe`, `*.bat`, `*.cmd`, `*.lnk`, `*.html`, or any file); it's added to the grid and persisted in `apps.json`. HTML files open in your default browser when launched.
-- **Click** an icon to select it; **double-click** to launch it.
+- **Click** an icon to select it; **double-click** to launch it. Apps launch with their own folder as the working directory (like a double-click in Explorer), so launch scripts that use relative paths — such as ComfyUI's `run_nvidia_gpu.bat` — work correctly.
 - **Drag** an icon over another to reorder the grid — the new order is saved automatically.
 - **Right-click** for quick actions: Open / Rename… / Remove (asking for confirmation).
 - **Icons** — `.exe` files show the icon embedded in the executable itself (read straight from the file, no extra files needed). Other app files use a `.ico` file with the same name as the app file sitting next to it (e.g. `app-name.ico` next to `app-name.bat`); otherwise a `favicon.ico` in the same folder is used as a fallback (e.g. one shared `favicon.ico` for a whole folder of apps); otherwise a generic folder icon is shown.
@@ -68,7 +68,7 @@ Choose where your data is stored, and back it up.
 - Zip was chosen over 7z (no Python support without extra software) and `.gz` (a single stream, so multiple files would mean tar.gz): the standard library writes it and Windows Explorer opens it by itself.
 
 ### About
-Shows the app name and version (e.g. **OmniHub v0.7.9.2**) and the last updated date (e.g. `updated 2026-12-13`). Both come from the `VERSION` and `LAST_UPDATED` constants at the top of `app.py` — the single source of truth; bump them there when releasing.
+Shows the app name and version (e.g. **OmniHub v0.7.9.3**) and the last updated date (e.g. `updated 2026-12-13`). Both come from the `VERSION` and `LAST_UPDATED` constants at the top of `app.py` — the single source of truth; bump them there when releasing.
 
 ## Requirements
 
