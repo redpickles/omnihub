@@ -28,7 +28,7 @@ Companion to `ai_state.md`. Details too verbose for working memory but costly to
 {"apps": [{"name": "...", "path": "..."}]}
 ```
 
-- `name` is freely renamable; `path` drives both launch and icon lookup, which looks for a **same-basename `.ico` twin** in the same directory (`foo.bat` ↔ `foo.ico`), and if that's absent falls back to a **`favicon.ico`** in the same directory (`_icon_for` in `app.py`), else the generic folder icon.
+- `name` is freely renamable; `path` drives both launch and icon lookup: for `.exe` files the **icon embedded in the executable** is read first (PE resource walk, see Icon Engine), otherwise a **same-basename `.ico` twin** in the same directory (`foo.bat` ↔ `foo.ico`), then a **`favicon.ico`** in the same directory, else the generic folder icon (`_icon_for` in `app.py`).
 
 ## Icon Engine
 
@@ -39,6 +39,17 @@ Tk's `PhotoImage` cannot display `.ico`, so the ICO container is parsed by hand:
 - Interlaced PNGs are not supported → fall back to another entry / generic folder icon.
 - `PhotoImage` is RGB-only, so alpha is flattened onto a caller-supplied `background` RGB. `AppLauncherTab._bg_rgb()` obtains it via `winfo_rgb`, which is why the icon must be built after the tab's widget exists.
 - The generic folder fallback icon is drawn pixel by pixel.
+
+### Icons embedded in `.exe` files
+
+`load_exe_icon_image(exe_path, size, background)` (tried by `_icon_for` **before** the twin/favicon chain, so an `.exe` always shows its own icon) walks the PE resource directory by hand and reassembles the pieces into an in-memory ICO that the decoders above then render:
+
+- Header walk: `e_lfanew` @0x3C → `PE\0\0` → COFF (section count @+2, optional-header size @+16) → optional-header magic (`0x20B` → data directories @+112, `0x10B` → @+96) → resource data directory (index 2) → section table for RVA → file offset.
+- Resource tree: 16-byte directory headers with the two entry counts as WORDs @12/@14 and 8-byte entries @16 (`NameOrId`, `OffsetToData`); the high bit `0x80000000` on an offset means a child directory. Level order: type → id-or-name → language → data entry `{RVA, size}`.
+- `RT_GROUP_ICON` (type 14) entries are **14 bytes**: width, height, colors, reserved, planes(2), bitcount(2), image size DWORD @8, RT_ICON id WORD @12. Group icons may sit under a **string name** instead of a numeric id (cmd.exe does) — named entries are descended into, not skipped.
+- `RT_ICON` (type 3) blobs are PNG or DIB; PNG blobs get their real size from IHDR and are marked bitcount 0. The group's image-size DWORD is validated against the blob lengths during development; only PNG and 32-bit DIB blobs are kept (8/24-bit DIBs are not decodable and fall back to another entry or the folder icon).
+- DIB row layout: color rows (`w*4` bytes, bottom-up) followed by the AND mask, one row per color row, **DWORD-aligned** (`(w+31)//32*4`). The row count is derived by trying aligned / raw / no mask and taking whichever divides the pixel data exactly; color rows are always read at `w*4` stride (the mask is not interleaved — treating it as such shears the image diagonally).
+- `resolve_icon_path` (backup side) is unchanged: embedded icons live inside the exe, so there is nothing to back up.
 
 ## Dialog Pattern
 

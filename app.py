@@ -8,7 +8,8 @@ Tabs:
     Categories are always listed in alphabetical order.
     The list is persisted to folders.json next to this script.
   * App Launcher — shortcuts to frequently used app files, with icons.
-    Each app shows an icon: a .ico file with the same name as the app file
+    Each app shows an icon: for .exe files, the icon embedded in the executable
+    itself; otherwise a .ico file with the same name as the app file
     (e.g. app-name.ico next to app-name.bat) if one exists, otherwise a favicon.ico
     in the same folder if that exists, otherwise a generic folder icon. Double-click to
     launch the app.
@@ -29,8 +30,8 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.7.9.1"  # single source of truth — bump here, nowhere else
-LAST_UPDATED = "2026-11-25"  # date of the latest feature release (YYYY-MM-DD)
+VERSION = "0.7.9.2"  # single source of truth — bump here, nowhere else
+LAST_UPDATED = "2026-12-13"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
 
@@ -194,15 +195,20 @@ def _dib_to_photoimage(blob, size, background=(255, 255, 255)):
     if w <= 0 or bitcount != 32 or compression != 0:
         return None
     data = blob[40:]
-    mask_row = (w + 7) // 8
-    if mask_row % 2:
-        mask_row += 1
-    stride = w * 4                      # row width in bytes
-    if len(data) % (stride + mask_row) == 0:  # standard icon DIB (color rows + zero mask)
-        h, stride = len(data) // (stride + mask_row), stride + mask_row
-    elif len(data) % stride == 0:       # no mask stored
-        h = len(data) // stride
-    else:
+    stride = w * 4                      # color-row width in bytes
+    # Below the color rows sits the AND mask: one row per color row, padded
+    # to a DWORD boundary. Try the padded mask first, then the raw one, then
+    # no mask at all; whichever divides the pixel data exactly gives the true
+    # row count. The color rows themselves are always `stride` bytes wide.
+    mask4 = (w + 31) // 32 * 4
+    mask_raw = (w + 7) // 8
+    h = None
+    for mask in dict.fromkeys((mask4, mask_raw, 0)):
+        row = stride + mask
+        if row and len(data) % row == 0:
+            h = len(data) // row
+            break
+    if h is None:
         return None
     img = tk.PhotoImage(width=size, height=size)
     hex_cache = {}  # (r, g, b) -> "#rrggbb"; icons reuse few colors
@@ -352,6 +358,28 @@ def _png_to_photoimage(blob, size, background=(255, 255, 255)):
     return img
 
 
+def _entries_to_image(entries, size, background=(255, 255, 255)):
+    """Render the best decodable entry of an ICO entry list into a PhotoImage.
+
+    Modern ICOs often store PNG-compressed entries (bitcount 0); classic DIB
+    entries must be 32-bit for us to handle. Returns None if nothing is
+    decodable.
+    """
+
+    def decodable(e):
+        _w, _h, bitcount, blob = e
+        return blob[:8] == PNG_SIGNATURE if bitcount == 0 else bitcount == 32
+
+    candidates = [e for e in entries if decodable(e)]
+    if not candidates:
+        return None
+    candidates.sort(key=lambda e: abs(e[0] - size))
+    _w, _h, _bitcount, blob = candidates[0]
+    if blob[:8] == PNG_SIGNATURE:
+        return _png_to_photoimage(blob, size, background)
+    return _dib_to_photoimage(blob, size, background)
+
+
 def load_ico_image(ico_path, size, background=(255, 255, 255)):
     """Load a .ico file into a tk.PhotoImage. Returns None on failure.
 
@@ -364,23 +392,200 @@ def load_ico_image(ico_path, size, background=(255, 255, 255)):
         entries = _parse_ico(data)
         if not entries:
             return None
-        # Prefer decodable images closest to the requested size. Modern ICOs
-        # often store PNG-compressed entries (bitcount 0); classic DIB entries
-        # must be 32-bit for us to handle.
-        def decodable(e):
-            _w, _h, bitcount, blob = e
-            return blob[:8] == PNG_SIGNATURE if bitcount == 0 else bitcount == 32
-
-        candidates = [e for e in entries if decodable(e)]
-        if not candidates:
-            return None
-        candidates.sort(key=lambda e: abs(e[0] - size))
-        _w, _h, _bitcount, blob = candidates[0]
-        if blob[:8] == PNG_SIGNATURE:
-            return _png_to_photoimage(blob, size, background)
-        return _dib_to_photoimage(blob, size, background)
+        return _entries_to_image(entries, size, background)
     except Exception:
         return None
+
+
+# --- icons embedded in Windows PE executables (.exe/.dll) -------------------
+#
+# An executable keeps its icons in the .rsrc resource directory: a group icon
+# (RT_GROUP_ICON, type 14) describes the sizes, and each size's pixels live in
+# a separate resource (RT_ICON, type 3) as a PNG blob or a 32-bit DIB. We walk
+# that tree by hand (stdlib only) and reassemble the pieces into an in-memory
+# ICO container, so the existing ICO decoders can render the result.
+
+_RT_ICON = 3
+_RT_GROUP_ICON = 14
+_UOFFSET_DIR = 0x80000000  # high bit set in an offset field → child directory
+
+
+def _res_dir_entries(f, dir_off):
+    """Return [(name_or_id, offset)] for the resource directory at dir_off.
+
+    The 16-byte header holds the two counts as WORDs at offsets 12 and 14;
+    the 8-byte entries follow immediately.
+    """
+    f.seek(dir_off)
+    header = f.read(16)
+    if len(header) < 16:
+        return []
+    named, ident = struct.unpack_from("<HH", header, 12)
+    out = []
+    for _ in range(named + ident):
+        buf = f.read(8)
+        if len(buf) < 8:
+            break
+        out.append(struct.unpack_from("<II", buf))
+    return out
+
+
+def _exe_icon_entries(path):
+    """ICO-style entries [(w, h, bitcount, blob)] embedded in a PE executable.
+
+    Returns None if the file is not a PE, carries no icon resources, or
+    anything fails to parse. The first group icon that resolves wins.
+    """
+    try:
+        with open(path, "rb") as f:
+            dos = f.read(64)
+            if len(dos) < 64 or dos[:2] != b"MZ":
+                return None
+            e_lfanew = struct.unpack_from("<I", dos, 0x3C)[0]
+            f.seek(e_lfanew)
+            if f.read(4) != b"PE\x00\x00":
+                return None
+            head = f.read(20)
+            if len(head) < 20:
+                return None
+            nsections = struct.unpack_from("<H", head, 2)[0]
+            size_opt = struct.unpack_from("<H", head, 16)[0]
+            opt = e_lfanew + 24  # signature (4) + COFF header (20)
+            f.seek(opt)
+            magic = struct.unpack_from("<H", f.read(2))[0]
+            if magic == 0x20B:      # PE32+
+                dirs = opt + 112
+            elif magic == 0x10B:    # PE32
+                dirs = opt + 96
+            else:
+                return None
+            f.seek(dirs + 16)       # third data directory = resources
+            res_rva, res_size = struct.unpack_from("<II", f.read(8))
+            if not res_rva or not res_size:
+                return None
+
+            f.seek(opt + size_opt)  # section table, for RVA → file offset
+            sections = []
+            for _ in range(nsections):
+                sec = f.read(40)
+                if len(sec) < 40:
+                    break
+                vsize, vaddr, rawsize, rawptr = struct.unpack_from("<IIII", sec, 8)
+                sections.append((vaddr, max(vsize, rawsize), rawptr))
+
+            def to_off(rva):
+                for vaddr, vsize, rawptr in sections:
+                    if vaddr <= rva < vaddr + vsize:
+                        return rawptr + rva - vaddr
+                return None
+
+            def read_at(rva, size):
+                off = to_off(rva)
+                if off is None or size <= 0:
+                    return None
+                f.seek(off)
+                return f.read(size)
+
+            base = to_off(res_rva)
+            if base is None:
+                return None
+
+            def type_dir(type_id):
+                """Offset of a resource type's directory, or None."""
+                for nid, off in _res_dir_entries(f, base):
+                    if nid == type_id and off & _UOFFSET_DIR:
+                        return base + (off & 0x7FFFFFFF)
+                return None
+
+            # Every RT_ICON blob, keyed by its resource id.
+            icon_blobs = {}
+            icons = type_dir(_RT_ICON)
+            if icons is not None:
+                for icon_id, off in _res_dir_entries(f, icons):
+                    if icon_id & _UOFFSET_DIR or not off & _UOFFSET_DIR:
+                        continue  # named entry, or no language subdirectory
+                    for _lid, loff in _res_dir_entries(f, base + (off & 0x7FFFFFFF)):
+                        if loff & _UOFFSET_DIR:
+                            continue
+                        f.seek(base + loff)  # IMAGE_RESOURCE_DATA_ENTRY
+                        entry = f.read(8)
+                        if len(entry) < 8:
+                            continue
+                        blob = read_at(*struct.unpack_from("<II", entry))
+                        if blob:
+                            icon_blobs.setdefault(icon_id, blob)
+                            break
+
+            # The first group icon whose entries resolve to icon resources.
+            # Group icons may live under a numeric id or a string name
+            # (cmd.exe uses a name); either way the offset points at a child
+            # directory of language entries.
+            groups = type_dir(_RT_GROUP_ICON)
+            if groups is None:
+                return None
+            for gid, goff in _res_dir_entries(f, groups):
+                if not goff & _UOFFSET_DIR:
+                    continue
+                grp = None
+                for _lid, loff in _res_dir_entries(f, base + (goff & 0x7FFFFFFF)):
+                    if loff & _UOFFSET_DIR:
+                        continue
+                    f.seek(base + loff)
+                    entry = f.read(8)
+                    if len(entry) < 8:
+                        continue
+                    grp = read_at(*struct.unpack_from("<II", entry))
+                    if grp and len(grp) >= 6:
+                        break
+                if not grp:
+                    continue
+                _res0, _res1, count = struct.unpack_from("<HHH", grp, 0)
+                if count == 0:
+                    continue
+                # Reassemble an in-memory ICO: header + directory + blobs.
+                # Group entries are 14 bytes: width, height, color count,
+                # reserved, planes, bit count, the icon image's size (DWORD),
+                # and the RT_ICON resource id.
+                parts = []
+                data = b""
+                offset = 6 + count * 16
+                for i in range(count):
+                    if len(grp) < 6 + (i + 1) * 14:
+                        break
+                    w, h, _c, _r, _planes, bits, _size, icon_id = struct.unpack_from(
+                        "<BBBBHHIH", grp, 6 + i * 14
+                    )
+                    blob = icon_blobs.get(icon_id)
+                    if blob is None:
+                        continue
+                    if blob[:8] == PNG_SIGNATURE:
+                        bits = 0  # marks the entry PNG-compressed for the decoders
+                        if len(blob) >= 24:
+                            w, h = struct.unpack_from(">II", blob, 16)  # real size
+                    # ICO stores 256 as 0; _parse_ico maps it back.
+                    parts.append(struct.pack(
+                        "<BBBBHHII",
+                        w if w < 256 else 0, h if h < 256 else 0,
+                        0, 0, 1, bits, len(blob), offset,
+                    ))
+                    data += blob
+                    offset += len(blob)
+                if not parts:
+                    continue
+                ico = struct.pack("<HHH", 0, 1, len(parts)) + b"".join(parts) + data
+                return _parse_ico(ico)
+            return None
+    except Exception:
+        return None
+
+
+def load_exe_icon_image(exe_path, size, background=(255, 255, 255)):
+    """The icon embedded in a Windows PE executable, or None if it has none
+    (or is unreadable). Renders with the same rules as `load_ico_image`."""
+    entries = _exe_icon_entries(exe_path)
+    if not entries:
+        return None
+    return _entries_to_image(entries, size, background)
 
 
 def resolve_icon_path(app_path):
@@ -1173,8 +1378,10 @@ class AppLauncherTab:
         return "\n".join(lines)
 
     def _icon_for(self, path):
-        """Icon for an app: its .ico twin, else a favicon.ico in the same folder,
-        else the folder icon.
+        """Icon for an app: for .exe files the icon embedded in the executable
+        itself; otherwise its .ico twin, else a favicon.ico in the same folder,
+        else the folder icon. The exe's embedded icon is tried first, so an
+        .exe always shows its own icon even if a twin/favicon exists.
 
         PhotoImage has no alpha channel, so transparent pixels are flattened
         onto the grid's background color to stay invisible against it.
@@ -1182,9 +1389,12 @@ class AppLauncherTab:
         if path in self._images:
             return self._images[path]
         img = None
-        icon_path = resolve_icon_path(path)
-        if icon_path is not None:
-            img = load_ico_image(icon_path, self.ICON_SIZE, background=self._bg_rgb())
+        if path.lower().endswith(".exe"):
+            img = load_exe_icon_image(path, self.ICON_SIZE, background=self._bg_rgb())
+        if img is None:
+            icon_path = resolve_icon_path(path)
+            if icon_path is not None:
+                img = load_ico_image(icon_path, self.ICON_SIZE, background=self._bg_rgb())
         if img is None:
             img = folder_icon(self.ICON_SIZE)
         self._images[path] = img

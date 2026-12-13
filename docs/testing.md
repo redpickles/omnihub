@@ -50,7 +50,20 @@ Notes:
 - `MainApp` doesn't keep a reference to its `SettingsTab`, so reach buttons by walking `root`'s widget tree, and build a standalone `appmod.SettingsTab(...)` when you need to invoke handlers.
 - Snapshot the real `settings.json` and a listing of the live data folder before and after, and assert both are unchanged — the one-line guard that proves a test run was harmless.
 
-## Covered by the current run (backup: Export / Import)
+## Covered by the current run (App Launcher: exe embedded icons)
+
+15 checks, all passing; `py_compile app.py backup.py` clean. Fixtures: real system PEs (the venv's `python.exe`, `cmd.exe`), a fake non-PE file, `omnihub.ico` as regression fixture, a temp data folder with a hand-written `apps.json`.
+
+- `_exe_icon_entries` on real PEs: python.exe → 12 entries, sizes 16–256, mixed encodings (PNG + 8-bit DIB + 32-bit DIB); cmd.exe → 10 entries (its group icon sits under a **string name**, which the walker must descend into), sizes 16/32/48/256.
+- Render: `load_exe_icon_image` yields 48×48 `PhotoImage`s for both. The 32-bit DIB path was **visually confirmed** (rendered to PNG through a stdlib writer: python logo, cmd console glyph) — this caught the AND-mask shear: the mask sits after all color rows and is DWORD-aligned, not interleaved; reading it as color shears the image diagonally.
+- Blob-size arithmetic for the mask rule, verified per width: 16px → 1088 = 16×(64+4), 24px → 2400 = 24×(96+4), 32px → 4224 = 32×(128+4), 48px → 9600 = 48×(192+8), 64px → 16896 = 64×(256+8).
+- GRPICONDIR layout verified across python.exe, cmd.exe, cleanmgr.exe, user32.dll: entries are 14 bytes (size DWORD @8, RT_ICON id WORD @12) and the group blob length equals 6 + 14×count.
+- Negative cases: non-PE content → `None`; missing file → `None`.
+- Regression: `omnihub.ico` still loads 48×48.
+- Wiring through `_icon_for` (stubbed engines): the exe uses its embedded icon and **never consults the .ico chain** (a spy on `load_ico_image` records zero calls); a non-PE exe falls through to the folder icon; a `.bat` with an `.ico` twin still uses the twin.
+- Cross-check: Windows' own `ExtractIconExW` reports an icon on python.exe, agreeing with the parser (win=1, parsed=12).
+
+## Covered in an earlier run (backup: Export / Import)
 
 63 checks over `backup.py` plus the Settings tab wiring, all passing and stable across repeated runs. Fixtures: a temp tree with a data folder, fake app folders (one `.ico` twin, two apps sharing one `favicon.ico`, one app with no icon) and a fake `settings.json`.
 
