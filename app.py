@@ -31,9 +31,98 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.7.9.4"  # single source of truth — bump here, nowhere else
+VERSION = "0.7.9.5"  # single source of truth — bump here, nowhere else
 LAST_UPDATED = "2026-12-16"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
+
+
+# ---------------------------------------------------------------------------
+# Single-instance guard
+#
+# Only one OmniHub may run at a time. The first instance claims a named
+# mutex; a second launch sees it already exists, brings the running
+# instance's window to the front, and exits without opening a window.
+
+SINGLE_INSTANCE_MUTEX = r"Local\OmniHub.SingleInstance"  # per-session namespace
+ERROR_ALREADY_EXISTS = 183
+SW_RESTORE = 9
+
+
+def _find_main_window():
+    """HWND of the running instance's main window, or None if there is none.
+
+    Enumerates top-level windows titled exactly like the app and picks a
+    visible, unowned one — message boxes and dialogs are owned by the main
+    window, so they don't match. Consoles are skipped too: omnihub.bat titles
+    its console "OmniHub" as well, and raising that would flash the launcher
+    instead of the app.
+    """
+    user32 = ctypes.windll.user32
+    GW_OWNER = 4
+    found = []
+
+    def _callback(hwnd, _lparam):
+        if not user32.IsWindowVisible(hwnd) or user32.GetWindow(hwnd, GW_OWNER):
+            return True
+        cls = ctypes.create_unicode_buffer(64)
+        user32.GetClassNameW(hwnd, cls, 64)
+        if cls.value in ("ConsoleWindowClass", "VirtualTerminalWindow"):
+            return True
+        length = user32.GetWindowTextLengthW(hwnd)
+        if length > 0:
+            buf = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(hwnd, buf, length + 1)
+            if buf.value == APP_NAME:
+                found.append(hwnd)
+        return True
+
+    proc = ctypes.WINFUNCTYPE(ctypes.c_bool, ctypes.c_void_p, ctypes.c_void_p)(_callback)
+    user32.EnumWindows(proc, None)
+    return found[0] if found else None
+
+
+def _activate_running_instance():
+    """Bring the running instance's main window to the front, restoring it
+    if minimized. Attaching to the foreground thread's input queue is what
+    lets this process raise a window it doesn't own; it just received the
+    user's click, so the foreground thread is the one that launched it.
+    """
+    user32 = ctypes.windll.user32
+    hwnd = _find_main_window()
+    if not hwnd:
+        return  # nothing found — the duplicate just exits quietly
+    if user32.IsIconic(hwnd):
+        user32.ShowWindow(hwnd, SW_RESTORE)
+    fg_thread = user32.GetWindowThreadProcessId(user32.GetForegroundWindow(), None)
+    target_thread = user32.GetWindowThreadProcessId(hwnd, None)
+    attached = fg_thread != target_thread
+    if attached:
+        user32.AttachThreadInput(fg_thread, target_thread, True)
+    user32.BringWindowToTop(hwnd)
+    user32.SetForegroundWindow(hwnd)
+    if attached:
+        user32.AttachThreadInput(fg_thread, target_thread, False)
+
+
+def _acquire_single_instance():
+    """Claim the single-instance slot; True if this process is the only one.
+
+    Creates the app's named mutex and keeps the handle open until the process
+    exits (the OS releases it then, even after a crash, so no stale lock is
+    ever left behind). If the mutex already exists, another instance owns the
+    slot: its window is brought to the front and False is returned, so the
+    caller exits without opening a window.
+    """
+    kernel32 = ctypes.windll.kernel32
+    kernel32.CreateMutexW.restype = ctypes.c_void_p  # 64-bit-safe handle
+    kernel32.GetLastError.restype = ctypes.c_ulong
+    handle = kernel32.CreateMutexW(None, False, SINGLE_INSTANCE_MUTEX)
+    if not handle:
+        return True  # can't claim the slot — run anyway rather than block
+    if kernel32.GetLastError() == ERROR_ALREADY_EXISTS:
+        _activate_running_instance()
+        return False
+    return True
 
 
 def load_store():
@@ -2319,6 +2408,8 @@ class MainApp:
 
 
 def main():
+    if not _acquire_single_instance():
+        return  # another instance owns the slot; its window was just raised
     root = tk.Tk()
     root.withdraw()  # stay hidden while the data folder is resolved
     settings = load_settings()

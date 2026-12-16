@@ -1,6 +1,6 @@
 # AI Project State
 
-Last updated: 2026-12-16 · **v0.7.9.4** · single-window Tk desktop app · project root `D:\_Apps\Utils\omnihub`.
+Last updated: 2026-12-16 · **v0.7.9.5** · single-window Tk desktop app · project root `D:\_Apps\Utils\omnihub`.
 Deep detail (schemas, icon engine, dialogs, backup format, Tk gotchas, venv recipe): `docs/architecture.md`; headless-testing recipe and per-run coverage: `docs/testing.md`.
 
 ## Project Overview
@@ -19,7 +19,7 @@ One Tk window, five tabs, all persisting to JSON in a configurable data folder a
 
 | File | Purpose |
 |---|---|
-| `app.py` (~2070 lines) | The whole app: persistence, settings, icon engine, five tabs, dialogs |
+| `app.py` (~2450 lines) | The whole app: single-instance guard, persistence, settings, icon engine, five tabs, dialogs |
 | `backup.py` (~245 lines) | Export/import archive format: manifest, icon collection, restore. **Never imports `app.py`** — the caller injects everything |
 | `omnihub.bat` | Launcher: activates/creates `venv/`, installs `requirements.txt`, `pause` only on failure |
 | `settings.json` | `{"data_folder": ...}`, **next to `app.py`**, git-**ignored**; absent/corrupt → default `data/` |
@@ -36,7 +36,7 @@ Detail in `docs/architecture.md`:
 7. **Settings** — **Browse…** → `set_data_folder()` → `on_change()`; **Export data…** / **Import data…** hand the whole archive to `backup.py`.
 8. **About** — `AboutTab`, two centered labels: `f"{APP_NAME} v{VERSION}"` (bold) + `f"updated {LAST_UPDATED}"`.
 
-**Startup:** root stays `withdraw()`n until the data folder resolves; a missing configured folder prompts for an **existing** one (cancel → default) and is never recreated.
+**Startup:** a named mutex (`Local\OmniHub.SingleInstance`) is claimed before Tk init — a duplicate launch raises the running window (Win32 EnumWindows: visible, unowned, non-console, titled `OmniHub`) and exits 0. Then root stays `withdraw()`n until the data folder resolves; a missing configured folder prompts for an **existing** one (cancel → default) and is never recreated.
 
 **Data flow:** load settings → set data folder → load JSON → build UI → refresh. Every mutation = mutate → save → rebuild (no undo, no event bus).
 
@@ -55,9 +55,9 @@ Detail in `docs/architecture.md`:
 
 ## Latest Session Delta
 
-Uncommitted since HEAD `f20fe4c` (the alphabetical-sort feature is committed there).
+Uncommitted since HEAD (the `_locate` desync fix and the sort feature are committed there).
 
-- **Folder Launcher — `_locate` desync fix** — sorting exposed that `_locate` mapped rows to store entries via `tree.index()` (display position), so double-click/Remove/Rename/Copy acted on the wrong entry once display order ≠ stored order. `_locate` now matches entries by path (paths are unique; category rows → `(cat_index, None)`). Verified headlessly: 6 checks (sorted display, path-match `_locate`, `open_selected` opens the shown path, copy) — `docs/testing.md`. Version stays 0.7.9.4 (unreleased since the committed bump).
+- **Single instance** — `main()` claims `Local\OmniHub.SingleInstance` first; a duplicate launch activates the running window (restore-if-minimized, AttachThreadInput + SetForegroundWindow) and exits 0 without opening a window. Consoles titled `OmniHub` (from `omnihub.bat`) are excluded from the window search. Verified headlessly (claim/duplicate/activation-spy/finder) and end-to-end (duplicate exits ~1s code 0, first instance stays alive). Version 0.7.9.4 → 0.7.9.5.
 
 ## Immediate Next Actions
 

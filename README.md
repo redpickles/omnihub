@@ -1,4 +1,4 @@
-# Version 0.7.9.4
+# Version 0.7.9.5
 
 # OmniHub
 
@@ -83,5 +83,7 @@ venv\Scripts\python.exe app.py
 ```
 
 Or just double-click **omnihub.bat**. It uses the bundled `venv/` automatically; if that folder is missing it creates one (`python -m venv`), upgrades pip, installs `requirements.txt`, then launches. It only keeps the console window open if the app fails to start.
+
+Only one instance can run at a time: launching the app again while it's already open just brings the existing window to the front (restoring it if minimized), and the second launch exits immediately.
 
 

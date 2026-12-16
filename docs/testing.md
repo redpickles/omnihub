@@ -3,6 +3,14 @@
 Recipe for checking Tk widgets without opening a visible window, plus what the
 current checks cover. Stdlib only; run from the project root.
 
+## Covered in this run (single-instance guard)
+
+Headless checks plus a real two-process run, all passing; `py_compile` clean.
+
+- First `_acquire_single_instance()` claim → True; a second claim in the same process → False, and the activation spy confirms `_activate_running_instance` was called.
+- `_find_main_window()` → None with no app window; with a Tk root titled `APP_NAME` briefly deiconified, it returns a real HWND (`IsWindow` true) — the root is destroyed after the check.
+- End-to-end: instance A launched normally; a duplicate exited in ~1s with code 0 (never reached `mainloop`) while A stayed alive — the duplicate's console window title (`OmniHub`, set by `omnihub.bat`) is excluded from the window search via `GetClassNameW` (ConsoleWindowClass / VirtualTerminalWindow).
+
 ## Environment
 
 - Verified: Python 3.13.15, Tcl/Tk 8.6.15, Windows.
