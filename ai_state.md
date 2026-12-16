@@ -1,6 +1,6 @@
 # AI Project State
 
-Last updated: 2026-12-13 · **v0.7.9.3** · single-window Tk desktop app · project root `D:\_Apps\Utils\omnihub`.
+Last updated: 2026-12-16 · **v0.7.9.4** · single-window Tk desktop app · project root `D:\_Apps\Utils\omnihub`.
 Deep detail (schemas, icon engine, dialogs, backup format, Tk gotchas, venv recipe): `docs/architecture.md`; headless-testing recipe and per-run coverage: `docs/testing.md`.
 
 ## Project Overview
@@ -55,10 +55,10 @@ Detail in `docs/architecture.md`:
 
 ## Latest Session Delta
 
-Uncommitted since HEAD `304a774` (the 0.7.9.2 exe-icon work is committed).
+Uncommitted since HEAD `88228a6` (which includes the committed 0.7.9.3 `start_file` launch-cwd work and a console title in `omnihub.bat`).
 
-- **App Launcher — launch apps with their own folder as working directory** — new module-level `start_file(path, directory)` (app.py, after `same_path`) calls `ctypes` ShellExecuteW instead of `os.startfile`, which lets the launched program inherit OmniHub's cwd and breaks launchers using relative paths (e.g. ComfyUI's `run_nvidia_gpu.bat`). Folder Launcher keeps `os.startfile` (cwd irrelevant for folders); failure raises `OSError`, as before. Verified headlessly: a probe bat reports `%CD%` equal to the passed directory; missing files raise.
-- Version → **0.7.9.3** (`LAST_UPDATED` stays 2026-12-13); README H1 bumped, App Launcher section documents the launch-cwd behavior.
+- **Folder Launcher — alphabetical folder order** — new module-level `sorted_entries(entries)` (app.py, next to `sorted_categories`) sorts entries case-insensitively by name, path as tie-break; `_refresh_tree` uses it for display only (stored order untouched; mutations route via `_locate`, so unaffected). Categories were already sorted. Verified: `py_compile` passes; sort probe returns name-sorted order.
+- Version → **0.7.9.4**, `LAST_UPDATED` → 2026-12-16; README H1 bumped, Folder Launcher section notes alphabetical folder order.
 
 ## Immediate Next Actions
 

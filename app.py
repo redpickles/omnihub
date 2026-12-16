@@ -31,8 +31,8 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.7.9.3"  # single source of truth — bump here, nowhere else
-LAST_UPDATED = "2026-12-13"  # date of the latest feature release (YYYY-MM-DD)
+VERSION = "0.7.9.4"  # single source of truth — bump here, nowhere else
+LAST_UPDATED = "2026-12-16"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
 
@@ -86,6 +86,11 @@ def save_store(store):
 def sorted_categories(store):
     """Return the store's categories in alphabetical order (case-insensitive)."""
     return sorted(store["categories"], key=lambda c: c["name"].lower())
+
+
+def sorted_entries(entries):
+    """Return entries in alphabetical order by name (case-insensitive), path as tie-break."""
+    return sorted(entries, key=lambda e: (e["name"].lower(), e["path"].lower()))
 
 
 APPS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "apps.json")
@@ -960,7 +965,7 @@ class FolderLauncherApp:
             cat_id = self.tree.insert(
                 "", "end", text=cat["name"], values=(), tags=("category",), open=True
             )
-            for entry in cat["entries"]:
+            for entry in sorted_entries(cat["entries"]):
                 self.tree.insert(
                     cat_id, "end", text=entry["name"], values=(entry["path"],), tags=("entry",)
                 )

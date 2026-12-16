@@ -1,4 +1,4 @@
-# Version 0.7.9.3
+# Version 0.7.9.4
 
 # OmniHub
 
@@ -9,7 +9,7 @@ A tabbed Python desktop app with one tab per tool.
 ### Folder Launcher
 Keep track of your frequently used folders — organized by category — and open them with Windows Explorer.
 
-- **Categories** — each folder lives under a category, so related folders stay grouped (e.g. *Work*, *Personal*, *Projects*). Categories are always listed in alphabetical order and start expanded.
+- **Categories** — each folder lives under a category, so related folders stay grouped (e.g. *Work*, *Personal*, *Projects*). Categories and the folders under each are always listed in alphabetical order, and categories start expanded.
 - **Add folder…** — pick a folder via a dialog, then choose its category from a dropdown (or create a new one).
 - **Manage categories…** — a dedicated dialog for full category management:
   - **New…** — create an empty category
