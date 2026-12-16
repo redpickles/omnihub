@@ -1019,17 +1019,21 @@ class FolderLauncherApp:
     def _locate(self, item_id):
         """Return (category_index, entry_index) for an item, or (cat_index, None) for a category.
 
+        The entry is found by matching the row's path (display order is alphabetical,
+        the stored order is not), so rows and store entries stay in sync.
         Note: Treeview.parent() returns '' (not None) for top-level items.
         """
         parent = self.tree.parent(item_id)
-        if not parent:  # a category row
-            name = self.tree.item(item_id, "text")
-            entry_index = None
-        else:  # an entry row; its parent is the category
-            name = self.tree.item(parent, "text")
-            entry_index = self.tree.index(item_id)
+        cat_name = self.tree.item(parent if parent else item_id, "text")
         cat_index = next(
-            i for i, c in enumerate(self.store["categories"]) if c["name"] == name
+            i for i, c in enumerate(self.store["categories"]) if c["name"] == cat_name
+        )
+        if not parent:  # a category row
+            return cat_index, None
+        path = self.tree.item(item_id, "values")[0]
+        entries = self.store["categories"][cat_index]["entries"]
+        entry_index = next(
+            i for i, e in enumerate(entries) if e["path"].lower() == path.lower()
         )
         return cat_index, entry_index
 

@@ -55,10 +55,9 @@ Detail in `docs/architecture.md`:
 
 ## Latest Session Delta
 
-Uncommitted since HEAD `88228a6` (which includes the committed 0.7.9.3 `start_file` launch-cwd work and a console title in `omnihub.bat`).
+Uncommitted since HEAD `f20fe4c` (the alphabetical-sort feature is committed there).
 
-- **Folder Launcher — alphabetical folder order** — new module-level `sorted_entries(entries)` (app.py, next to `sorted_categories`) sorts entries case-insensitively by name, path as tie-break; `_refresh_tree` uses it for display only (stored order untouched; mutations route via `_locate`, so unaffected). Categories were already sorted. Verified: `py_compile` passes; sort probe returns name-sorted order.
-- Version → **0.7.9.4**, `LAST_UPDATED` → 2026-12-16; README H1 bumped, Folder Launcher section notes alphabetical folder order.
+- **Folder Launcher — `_locate` desync fix** — sorting exposed that `_locate` mapped rows to store entries via `tree.index()` (display position), so double-click/Remove/Rename/Copy acted on the wrong entry once display order ≠ stored order. `_locate` now matches entries by path (paths are unique; category rows → `(cat_index, None)`). Verified headlessly: 6 checks (sorted display, path-match `_locate`, `open_selected` opens the shown path, copy) — `docs/testing.md`. Version stays 0.7.9.4 (unreleased since the committed bump).
 
 ## Immediate Next Actions
 

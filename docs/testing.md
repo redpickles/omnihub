@@ -81,6 +81,16 @@ Notes:
 - Regression: `_icon_for` still returns a `PhotoImage` for an icon'd app and still falls back to the folder icon.
 - Whole-app smoke run (the recipe above): `MainApp` builds with **Browse… / Export data… / Import data…** present, a cancelled dialog is a clean no-op, and the real `settings.json` plus the live data folder are provably unchanged.
 
+## Covered in this run (Folder Launcher: alphabetical sort + `_locate` fix)
+
+Built `FolderLauncherApp` against a throwaway data folder (recipe above) with a store whose insertion order differs from alphabetical; 6 checks, all passing; `py_compile` clean.
+
+- Display: categories and entries both alphabetical (`alpha` < `Bravo` < `Charlie`).
+- `_locate` returns the entry whose **path** equals the row's `values` path, for every row (category rows → `(cat_index, None)`); store order untouched.
+- `open_selected` on each entry row opens exactly that row's path (`os.startfile` stubbed, `isdir` stubbed True).
+- `copy_path` puts the row's path on the clipboard.
+- Gotcha: `tree.get_children("")` returns **insertion** order, which `_refresh_tree` makes alphabetical — a test indexing `cat_rows[0]` expecting store order failed; look rows up by name.
+
 ## Covered in an earlier run (Folder Launcher: Copy to clipboard)
 
 Built `FolderLauncherApp` against a throwaway data folder (`tempfile.mkdtemp()` + `set_data_folder()` + a hand-written `folders.json`, so the app's own data is never touched); 23 checks, all passing.
