@@ -1,4 +1,4 @@
-# Version 0.7.9.5
+# Version 0.7.9.6
 
 # OmniHub
 
@@ -36,7 +36,7 @@ Shortcuts to frequently used app files, laid out as a grid of icons like an Andr
 `.exe` apps need nothing from you — their embedded icon is used automatically. For other files, save a `.ico` file with the same base name next to the app file (e.g. `app-name.ico` beside `app-name.bat`). If an app has no same-name icon, a `favicon.ico` placed in the same folder is used instead — handy when you want one shared icon for every app in a folder.
 
 - **Size** — 48×48 is ideal: it matches the display size exactly, so no scaling happens. Other sizes also work (the app scales to 48×48), and multi-size `.ico` files automatically use the entry closest to 48px.
-- **Format** — both classic 32-bit RGBA icons and modern PNG-compressed icons (what most tools produce today) are supported. Only decodable entries are read; anything else falls back to the generic folder icon.
+- **Format** — both classic 24/32-bit DIB icons and modern PNG-compressed icons (what most tools produce today) are supported. Only decodable entries are read; anything else falls back to the generic folder icon.
 
 **Designing in Photoshop**
 

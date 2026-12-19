@@ -31,8 +31,8 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.7.9.5"  # single source of truth — bump here, nowhere else
-LAST_UPDATED = "2026-12-16"  # date of the latest feature release (YYYY-MM-DD)
+VERSION = "0.7.9.6"  # single source of truth — bump here, nowhere else
+LAST_UPDATED = "2026-12-19"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
 
@@ -277,7 +277,7 @@ def set_data_folder(folder):
 # Icon loading (stdlib only)
 #
 # Tk's PhotoImage cannot display .ico files, so we parse the ICO container
-# ourselves and build a PhotoImage from the raw 32-bit pixels it contains.
+# ourselves and build a PhotoImage from the raw DIB/PNG pixels it contains.
 # The generic folder fallback is drawn pixel by pixel.
 
 def _parse_ico(data):
@@ -293,41 +293,59 @@ def _parse_ico(data):
 
 
 def _dib_to_photoimage(blob, size, background=(255, 255, 255)):
-    """Build a PhotoImage from a 32-bit DIB (BITMAPINFOHEADER + BGRA pixels).
+    """Build a PhotoImage from a 24- or 32-bit DIB (BITMAPINFOHEADER + pixels).
 
     Icon DIBs store rows bottom-up; this also scales to the requested size
     with nearest-neighbor sampling. PhotoImage has no alpha channel, so
-    transparent pixels are flattened onto `background`.
+    transparent pixels are flattened onto `background`. 32-bit DIBs carry
+    per-pixel alpha; 24-bit DIBs take transparency from the AND mask.
     """
     if len(blob) < 40:
         return None
     w, _h_total, _planes, bitcount, compression = struct.unpack_from("<iiHHI", blob, 4)
-    if w <= 0 or bitcount != 32 or compression != 0:
+    if w <= 0 or compression != 0:
+        return None
+    if bitcount == 32:
+        strides = (w * 4,)              # BGRA rows, DWORD-aligned by definition
+    elif bitcount == 24:
+        strides = dict.fromkeys(((w * 3 + 3) // 4 * 4, w * 3))  # rows may or may not be padded
+    else:
         return None
     data = blob[40:]
-    stride = w * 4                      # color-row width in bytes
     # Below the color rows sits the AND mask: one row per color row, padded
     # to a DWORD boundary. Try the padded mask first, then the raw one, then
     # no mask at all; whichever divides the pixel data exactly gives the true
-    # row count. The color rows themselves are always `stride` bytes wide.
+    # row count. The color rows themselves are `stride` bytes wide.
     mask4 = (w + 31) // 32 * 4
     mask_raw = (w + 7) // 8
-    h = None
-    for mask in dict.fromkeys((mask4, mask_raw, 0)):
-        row = stride + mask
-        if row and len(data) % row == 0:
-            h = len(data) // row
+    h = stride = mask_row = None
+    for s in strides:
+        for mask in dict.fromkeys((mask4, mask_raw, 0)):
+            row = s + mask
+            if row and len(data) % row == 0:
+                h, stride, mask_row = len(data) // row, s, mask
+                break
+        if h is not None:
             break
     if h is None:
         return None
+    mask_base = h * stride              # the AND mask sits after all color rows
     img = tk.PhotoImage(width=size, height=size)
     hex_cache = {}  # (r, g, b) -> "#rrggbb"; icons reuse few colors
+    step = 4 if bitcount == 32 else 3
     for y in range(size):
         src_y = h - 1 - int(y * h / size)  # DIB rows are bottom-up
         for x in range(size):
             src_x = int(x * w / size)
-            o = src_y * stride + src_x * 4
-            b, g, r, a = data[o], data[o + 1], data[o + 2], data[o + 3]
+            o = src_y * stride + src_x * step
+            b, g, r = data[o], data[o + 1], data[o + 2]
+            if bitcount == 32:
+                a = data[o + 3]
+            elif mask_row:  # AND mask bit set = transparent
+                mo = mask_base + src_y * mask_row + src_x // 8
+                a = 0 if data[mo] >> (7 - src_x % 8) & 1 else 255
+            else:
+                a = 255
             if a < 255:  # flatten transparency onto the background color
                 br, bg_c, bb = background
                 r = (r * a + br * (255 - a)) // 255
@@ -472,13 +490,13 @@ def _entries_to_image(entries, size, background=(255, 255, 255)):
     """Render the best decodable entry of an ICO entry list into a PhotoImage.
 
     Modern ICOs often store PNG-compressed entries (bitcount 0); classic DIB
-    entries must be 32-bit for us to handle. Returns None if nothing is
+    entries must be 24- or 32-bit for us to handle. Returns None if nothing is
     decodable.
     """
 
     def decodable(e):
         _w, _h, bitcount, blob = e
-        return blob[:8] == PNG_SIGNATURE if bitcount == 0 else bitcount == 32
+        return blob[:8] == PNG_SIGNATURE if bitcount == 0 else bitcount in (24, 32)
 
     candidates = [e for e in entries if decodable(e)]
     if not candidates:
@@ -511,7 +529,7 @@ def load_ico_image(ico_path, size, background=(255, 255, 255)):
 #
 # An executable keeps its icons in the .rsrc resource directory: a group icon
 # (RT_GROUP_ICON, type 14) describes the sizes, and each size's pixels live in
-# a separate resource (RT_ICON, type 3) as a PNG blob or a 32-bit DIB. We walk
+# a separate resource (RT_ICON, type 3) as a PNG blob or a 24/32-bit DIB. We walk
 # that tree by hand (stdlib only) and reassemble the pieces into an in-memory
 # ICO container, so the existing ICO decoders can render the result.
 

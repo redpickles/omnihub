@@ -1,6 +1,6 @@
 # AI Project State
 
-Last updated: 2026-12-16 · **v0.7.9.5** · single-window Tk desktop app · project root `D:\_Apps\Utils\omnihub`.
+Last updated: 2026-12-19 · **v0.7.9.6** · single-window Tk desktop app · project root `D:\_Apps\Utils\omnihub`.
 Deep detail (schemas, icon engine, dialogs, backup format, Tk gotchas, venv recipe): `docs/architecture.md`; headless-testing recipe and per-run coverage: `docs/testing.md`.
 
 ## Project Overview
@@ -28,7 +28,7 @@ One Tk window, five tabs, all persisting to JSON in a configurable data folder a
 Detail in `docs/architecture.md`:
 
 1. **Persistence** — `load_settings()`/`save_settings()` ↔ `settings.json`; `set_data_folder()` repoints the data-file globals and creates missing ones (**never overwrites, never makes the folder**); `same_path()` compares normalized paths.
-2. **Icon engine** — hand-parsed `.ico` → `PhotoImage` (alpha flattened onto a caller-supplied background); `.exe` icons come from a stdlib PE resource walk (`load_exe_icon_image`) through the same decoders. `resolve_icon_path` is the **only** place the twin-then-`favicon.ico` rule lives (grid + backups); embedded exe icons need no backup.
+2. **Icon engine** — hand-parsed `.ico` → `PhotoImage` (PNG or 24/32-bit DIB entries; alpha/AND-mask flattened onto a caller-supplied background); `.exe` icons come from a stdlib PE resource walk (`load_exe_icon_image`) through the same decoders. `resolve_icon_path` is the **only** place the twin-then-`favicon.ico` rule lives (grid + backups); embedded exe icons need no backup.
 3. **`MainApp`** — `ttk.Notebook`, five tabs, fixed `geometry("800x520")` (Tools needs the width); `_reload_tabs()` re-runs `reload()` on data-folder change.
 4. **Folder Launcher** — `ttk.Treeview` categories → entries; every action routes through `_locate(item_id)`; `_populate_menu` rebuilds the right-click menu per row.
 5. **App Launcher** — scrollable `tk.Canvas` icon grid; click selects, drag reorders, double-click launches; `PhotoImage`s cached in `self._images` (cleared on `reload()`).
@@ -42,7 +42,7 @@ Detail in `docs/architecture.md`:
 
 ## Status & Constraints
 
-- **Current status:** feature-complete; see **Latest Session Delta** for what's uncommitted.
+- **Current status:** feature-complete; see **Latest Session Delta** for recent changes.
 - **Known gaps:** folder paths aren't validated at load time — a deleted folder surfaces only when opened. Long paths clip visually in the reverser's output box; copying still yields the full value.
 
 ## Decisions & Gotchas
@@ -55,9 +55,9 @@ Detail in `docs/architecture.md`:
 
 ## Latest Session Delta
 
-Uncommitted since HEAD (the `_locate` desync fix and the sort feature are committed there).
+HEAD is the 24-bit DIB fix (v0.7.9.6); the single-instance guard is the commit before it.
 
-- **Single instance** — `main()` claims `Local\OmniHub.SingleInstance` first; a duplicate launch activates the running window (restore-if-minimized, AttachThreadInput + SetForegroundWindow) and exits 0 without opening a window. Consoles titled `OmniHub` (from `omnihub.bat`) are excluded from the window search. Verified headlessly (claim/duplicate/activation-spy/finder) and end-to-end (duplicate exits ~1s code 0, first instance stays alive). Version 0.7.9.4 → 0.7.9.5.
+- **24-bit DIB icons** — the engine only decoded PNG + 32-bit DIB entries, so a folder `favicon.ico` with a single 24-bit entry fell back to the folder icon. `_dib_to_photoimage` now also decodes 24-bit DIBs (BGR rows; transparency from the MSB-first AND mask); `decodable` accepts bitcount 24. Verified headlessly (17 checks). Version 0.7.9.5 → 0.7.9.6.
 
 ## Immediate Next Actions
 

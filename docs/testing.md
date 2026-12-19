@@ -3,7 +3,26 @@
 Recipe for checking Tk widgets without opening a visible window, plus what the
 current checks cover. Stdlib only; run from the project root.
 
-## Covered in this run (single-instance guard)
+## Covered in this run (icon engine: 24-bit DIB icons)
+
+17 checks, all passing; `py_compile app.py backup.py` clean. Trigger: a folder's
+`favicon.ico` held a single 48×48 **24-bit** DIB entry (all-opaque AND mask), which
+the engine rejected → the grid fell back to the generic folder icon.
+
+- The real favicon now renders 48×48 with exact pixels (corner/center/edge compared
+  against values read straight from the DIB, bottom-up row order included).
+- A synthetic 24-bit ICO exercises the AND mask: a set bit flattens onto the
+  background, unset bits stay opaque; MSB-first bit order within each byte; mask rows
+  DWORD-aligned and sitting after all color rows.
+- Regressions: `omnihub.ico` still 48×48; the venv `python.exe` embedded icon still
+  renders (mixed PNG / 8-bit / 32-bit entries); garbage input → None; a `.bat` beside
+  a folder `favicon.ico` resolves and loads end-to-end.
+- Fixture gotchas (costly to rediscover): an ICO DIB needs the **full 40-byte**
+  BITMAPINFOHEADER (the decoder reads width at offset 4 and pixels at `blob[40:]`),
+  `w` pixels per color row, and DWORD-padded mask rows; `PhotoImage.get(x, y)` returns
+  an `(r, g, b)` tuple, not a hex string.
+
+## Covered in an earlier run (single-instance guard)
 
 Headless checks plus a real two-process run, all passing; `py_compile` clean.
 
