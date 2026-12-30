@@ -1,5 +1,5 @@
 @echo off
-title OmniHub
+title OmniHub Launcher
 cd /d "%~dp0"
 echo Launching OmniHub... Close this window to close the app.
 
