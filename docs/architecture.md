@@ -33,11 +33,12 @@ Companion to `ai_state.md`. Details too verbose for working memory but costly to
 `todos.json`:
 
 ```json
-{"todos": [{"text": "...", "done": false}]}
+{"todos": [{"text": "...", "done": false, "pinned": false}]}
 ```
 
-- Items retain insertion order. `done` selects the displayed section; pending and done rows each preserve their relative order in the original list.
-- Empty/whitespace-only input is ignored. Loading skips malformed or empty entries and treats only JSON `true` as done.
+- Items retain insertion order in the file. `done` selects the displayed section; `pinned` is true only for JSON `true` and defaults to false for older files.
+- Pending rows show pinned items first, with relative insertion order preserved within pinned and unpinned groups. Done rows preserve insertion order.
+- Empty/whitespace-only input is ignored. Loading skips malformed or empty entries and treats only JSON `true` as done or pinned.
 
 ## Icon Engine
 
@@ -101,7 +102,7 @@ Tk's `PhotoImage` cannot display `.ico`, so the ICO container is parsed by hand:
 - `ToDoTab` stores the original list in `self.todos`; each checkbox command toggles that original index, then `save_todos()` and `_refresh_list()` move the row visually between the Pending and Done `LabelFrame`s. Unchecking a done item returns it to Pending.
 - The input supports both **Add** and **Return**. `_refresh_list()` destroys old rows and retains their `BooleanVar`s in `_check_vars` while widgets are alive.
 - A `tk.Canvas` with a `ttk.Scrollbar` holds both sections. Content `<Configure>` updates the canvas scroll region; canvas `<Configure>` sets the embedded frame width to the available list width.
-- Each Done row owns an initially unpacked 16×16 **×** `tk.Canvas`. The Done label keeps its natural width, and `<Enter>` bindings pack the icon with `side="left"` immediately after the text. `<Leave>` hides it only when the pointer is outside the row bounds, so moving between child widgets does not hide it prematurely. Its click binding asks for confirmation, then deletes the original list index and saves.
+- Every row owns an initially unpacked 16×16 action `tk.Canvas`: a pin for Pending rows and a **×** for Done rows. Labels keep their natural width, and shared `<Enter>` bindings pack the icon with `side="left"` immediately after the text. `<Leave>` hides it only when the pointer is outside the row bounds, so moving between child widgets does not hide it prematurely. Pending pin clicks toggle `pinned`, save, and refresh; Done clicks ask for confirmation, then delete the original list index and save. Pinned Pending items are stable-sorted ahead of unpinned items without reordering the persisted list.
 
 ## Backup / Restore (`backup.py`)
 

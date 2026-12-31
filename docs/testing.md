@@ -3,14 +3,16 @@
 Recipe for checking Tk widgets without opening a visible window, plus what the
 current checks cover. Stdlib only; run from the project root.
 
-## Covered in the current run (Done-item hover deletion)
+## Covered in the current run (To-do pinning)
 
-Real pointer enter/leave checks passed with a mapped, topmost test window; `py_compile app.py backup.py` is clean.
+Functional Tk checks passed in a throwaway data folder; `py_compile app.py backup.py` is clean. Real `settings.json` and live app data were not used.
 
-- Hovering a Done label packs the 16×16 × canvas immediately after the natural-width item text, not at the row's far right; leaving the whole row unpacks it, while moving from the label onto the icon keeps it packed.
-- The icon's synthesized click invokes the correct original item index. Cancelling leaves the list unchanged; confirming deletes and saves it.
-- Pending rows have no trash canvas, and the Done-only deletion handler rejects pending indexes.
-- Pointer-event gotcha: after Win32 `SetCursorPos`, allow a short delay and process updates before asserting hover state; an immediate update can miss the Enter event.
+- Legacy items without `pinned` load as unpinned; pinning and unpinning persist to `todos.json` and survive `reload()`.
+- Pinned Pending rows appear before unpinned rows, with stable relative order within each group. Multiple pins, invalid indexes, and Done-item pin guards behave correctly.
+- Pending rows have an initially unpacked 16×16 pin canvas. The shared hover logic packs it immediately after the natural-width label, keeps it visible while the pointer remains in the row, and unpacks it after leaving.
+- A synthesized click on the mapped pin icon invokes the correct original item index. Completing a pinned item preserves its pin state when it returns to Pending.
+- Existing Done deletion, confirmation, persistence, and new-item behavior still pass regression checks.
+- Pointer-event gotcha: after Win32 `SetCursorPos`, allow a short delay and process updates before asserting hover state; an immediate update can miss the Enter event. A newly packed icon must be mapped with `update()` before `event_generate` can synthesize its click.
 
 ## Covered in the current run (To-do tab)
 

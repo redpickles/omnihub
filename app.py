@@ -33,7 +33,7 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.8.0.2"  # single source of truth — bump here, nowhere else
+VERSION = "0.8.0.3"  # single source of truth — bump here, nowhere else
 LAST_UPDATED = "2026-12-31"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
@@ -209,7 +209,7 @@ TODOS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "todos.jso
 
 
 def load_todos():
-    """Load to-do items from todos.json. Returns a list of {text, done}."""
+    """Load to-do items from todos.json. Returns a list of {text, done, pinned}."""
     if not os.path.exists(TODOS_FILE):
         return []
     try:
@@ -224,7 +224,13 @@ def load_todos():
             text = item.get("text")
             if not isinstance(text, str) or not text.strip():
                 continue
-            todos.append({"text": text, "done": item.get("done") is True})
+            todos.append(
+                {
+                    "text": text,
+                    "done": item.get("done") is True,
+                    "pinned": item.get("pinned") is True,
+                }
+            )
         return todos
     except (json.JSONDecodeError, OSError):
         return []
@@ -2426,7 +2432,7 @@ class ToolsTab:
 
 
 class ToDoTab:
-    """A persistent to-do list with hover-to-delete Done items."""
+    """A persistent to-do list with hover pin and delete actions."""
 
     def __init__(self, parent):
         self.parent = parent
@@ -2495,6 +2501,9 @@ class ToDoTab:
         pending = [
             (index, item) for index, item in enumerate(self.todos) if not item["done"]
         ]
+        # Stable sort keeps pinned items together at the top without changing
+        # the relative order of either pinned or unpinned items.
+        pending.sort(key=lambda pair: not pair[1].get("pinned", False))
         done = [
             (index, item) for index, item in enumerate(self.todos) if item["done"]
         ]
@@ -2528,15 +2537,15 @@ class ToDoTab:
             label = ttk.Label(
                 row, text=item["text"], wraplength=650, style=label_style
             )
+            # Keep the label at its natural width so the hover action sits
+            # immediately after the text instead of at the row's far right.
+            label.pack(side="left", padx=(6, 0))
             if item["done"]:
-                # Keep the label at its natural width so the delete icon sits
-                # immediately after the text instead of at the row's far right.
-                label.pack(side="left", padx=(6, 0))
                 icon = self._make_done_delete_icon(row, index)
-                for widget in (row, checkbox, label, icon):
-                    self._bind_done_hover(widget, row, icon)
             else:
-                label.pack(side="left", fill="x", expand=True, padx=(6, 0))
+                icon = self._make_pin_icon(row, index)
+            for widget in (row, checkbox, label, icon):
+                self._bind_row_hover(widget, row, icon)
 
     def _make_done_delete_icon(self, row, index):
         background = (
@@ -2554,17 +2563,37 @@ class ToDoTab:
         )
         return icon
 
-    def _bind_done_hover(self, widget, row, icon):
-        widget.bind("<Enter>", lambda event: self._show_done_delete(row, icon))
+    def _make_pin_icon(self, row, index):
+        background = (
+            ttk.Style(self.parent).lookup("TFrame", "background") or "#f0f0f0"
+        )
+        icon = tk.Canvas(
+            row, width=16, height=16, background=background,
+            highlightthickness=0, cursor="hand2"
+        )
+        pinned = self.todos[index].get("pinned", False)
+        color = "#1769aa" if pinned else "#555555"
+        icon.create_polygon(
+            4, 2, 12, 2, 12, 6, 9, 9, 9, 14, 7, 14, 7, 9, 4, 6,
+            fill=color, outline=""
+        )
+        icon.bind(
+            "<Button-1>",
+            lambda event, index=index: self.toggle_pin(index),
+        )
+        return icon
+
+    def _bind_row_hover(self, widget, row, icon):
+        widget.bind("<Enter>", lambda event: self._show_row_icon(row, icon))
         widget.bind(
-            "<Leave>", lambda event: self._hide_done_delete(row, icon, event)
+            "<Leave>", lambda event: self._hide_row_icon(row, icon, event)
         )
 
-    def _show_done_delete(self, row, icon):
+    def _show_row_icon(self, row, icon):
         if not icon.winfo_manager():
             icon.pack(side="left", padx=(4, 0))
 
-    def _hide_done_delete(self, row, icon, event):
+    def _hide_row_icon(self, row, icon, event):
         # Moving between widgets within the row must not hide the icon before
         # the pointer can reach it. Hide only after leaving the whole row.
         x_root = getattr(event, "x_root", None)
@@ -2598,11 +2627,21 @@ class ToDoTab:
         text = self.input_var.get().strip()
         if not text:
             return
-        self.todos.append({"text": text, "done": False})
+        self.todos.append({"text": text, "done": False, "pinned": False})
         save_todos(self.todos)
         self.input_var.set("")
         self._refresh_list()
         self.input_entry.focus_set()
+
+    def toggle_pin(self, index):
+        if (
+            not 0 <= index < len(self.todos)
+            or self.todos[index]["done"]
+        ):
+            return
+        self.todos[index]["pinned"] = not self.todos[index].get("pinned", False)
+        save_todos(self.todos)
+        self._refresh_list()
 
     def toggle_item(self, index):
         if not 0 <= index < len(self.todos):
