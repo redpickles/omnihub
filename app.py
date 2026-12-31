@@ -34,7 +34,7 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.9.0.2"  # single source of truth — bump here, nowhere else
+VERSION = "0.9.0.3"  # single source of truth — bump here, nowhere else
 LAST_UPDATED = "2026-12-31"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
@@ -2461,6 +2461,12 @@ class ToolsTab:
         top.update_idletasks()
 
 
+def _draw_delete_icon(icon):
+    """Draw the red × shared by To-do and Notes delete actions."""
+    icon.create_line(4, 4, 12, 12, fill="#a33", width=2)
+    icon.create_line(12, 4, 4, 12, fill="#a33", width=2)
+
+
 class ToDoTab:
     """A persistent to-do list with hover pin and delete actions."""
 
@@ -2591,8 +2597,7 @@ class ToDoTab:
             row, width=16, height=16, background=background,
             highlightthickness=0, cursor="hand2"
         )
-        icon.create_line(4, 4, 12, 12, fill="#a33", width=2)
-        icon.create_line(12, 4, 4, 12, fill="#a33", width=2)
+        _draw_delete_icon(icon)
         icon.bind(
             "<Button-1>",
             lambda event, index=index: self.delete_done_item(index),
@@ -2798,10 +2803,10 @@ class NotesTab:
             actions, "edit", lambda: self.edit_note(self._selected_index)
         )
         self.edit_icon.pack(side="left")
-        self.trash_icon = self._make_action_icon(
-            actions, "trash", lambda: self.delete_note(self._selected_index)
+        self.delete_icon = self._make_action_icon(
+            actions, "delete", lambda: self.delete_note(self._selected_index)
         )
-        self.trash_icon.pack(side="left", padx=(6, 0))
+        self.delete_icon.pack(side="left", padx=(6, 0))
 
         body = ttk.Frame(self.full_view)
         body.pack(fill="both", expand=True)
@@ -2909,24 +2914,21 @@ class NotesTab:
         )
         icon = tk.Canvas(
             parent,
-            width=24,
-            height=24,
+            width=16,
+            height=16,
             background=background,
             highlightthickness=0,
             cursor="hand2",
         )
         if kind == "edit":
-            # A simple diagonal pencil.
-            icon.create_line(5, 19, 18, 6, fill="#555555", width=3)
-            icon.create_line(4, 20, 7, 17, fill="#555555", width=2)
-            icon.create_line(16, 4, 21, 9, fill="#555555", width=2)
+            # A filled diagonal pen with a pointed tip and separated cap.
+            icon.create_polygon(
+                2, 14, 4, 10, 10, 4, 12, 6, 6, 12,
+                fill="#555555", outline=""
+            )
+            icon.create_line(9, 5, 11, 7, fill=background, width=1)
         else:
-            # A trash can with a lid and two vertical slats.
-            icon.create_rectangle(6, 7, 18, 21, outline="#a33", width=2)
-            icon.create_line(4, 5, 20, 5, fill="#a33", width=2)
-            icon.create_line(9, 2, 15, 2, fill="#a33", width=2)
-            icon.create_line(9, 10, 9, 18, fill="#a33", width=1)
-            icon.create_line(15, 10, 15, 18, fill="#a33", width=1)
+            _draw_delete_icon(icon)
         icon.bind("<Button-1>", lambda event, command=command: command())
         return icon
 

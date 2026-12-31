@@ -1,6 +1,6 @@
 # AI Project State
 
-Last updated: 2026-12-31 · **v0.9.0.2** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
+Last updated: 2026-12-31 · **v0.9.0.3** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
 Deep detail: `docs/architecture.md`; testing recipe and coverage: `docs/testing.md`.
 
 ## Project Overview
@@ -10,7 +10,7 @@ One Tk window, seven tabs, all persisting to JSON in a configurable data folder:
 - **Folder Launcher** — categorized folders opened in Explorer; context menu copies paths and manages entries/categories.
 - **App Launcher** — app shortcuts (`.exe`/`.bat`/`.cmd`/`.lnk`/`.html`) in an Android-style icon grid; embedded `.exe` icons, same-name `.ico` twins or shared `favicon.ico`; double-click launches, drag reorders.
 - **Tools** — stacked **KB → Bytes**, **Mini Simple Spreadsheet**, and **Slash Reverser** panels.
-- **Notes** — directly after Tools; multiline notes appear as scrollable preview cards. Click a card for full text; full view has Edit and Trash icons. Add/edit use a multiline dialog, and delete asks for confirmation.
+- **Notes** — directly after Tools; multiline notes appear as scrollable preview cards. Click a card for full text; full view has smaller pen/edit and red ×/delete icons. Add/edit use a multiline dialog, and delete asks for confirmation.
 - **To-do** — input/Add or Enter adds items. Checkboxes move items between **Pending** and **Done**. Hovering Pending rows reveals **pin/unpin**; pinned items appear first in blue text. Hovering Done rows reveals **×** with confirmed deletion.
 - **Settings** — choose the data folder; **Export data…** / **Import data…** move data and app icons through one dated `.zip`.
 - **About** — app name/version and last updated date from `VERSION` / `LAST_UPDATED`.
@@ -59,10 +59,10 @@ Detail in `docs/architecture.md`:
 
 ## Latest Session Delta
 
-HEAD is **Center note dialogs within the app window**; the working tree fixes the note editor layout (v0.9.0.2, uncommitted).
+HEAD is **Fix cropped note editor controls**; the working tree updates the Notes action icons (v0.9.0.3, uncommitted).
 
-- `NoteEditorDialog` remains 520×360 and centered. Save/Cancel occupy a bottom row, while the editor and scrollbar fill the full width above them. Packing the bottom row and scrollbar before expanding widgets keeps every control visible.
-- Isolated Tk geometry checks and `py_compile app.py backup.py` passed. The previous OmniHub window was closed gracefully; a fresh `omnihub.bat` launch is running.
+- Notes edit/delete canvases are now 16×16. Edit uses a filled pointed pen polygon with a cap line; delete uses the shared red × drawing from To-do via `_draw_delete_icon()`.
+- Isolated Tk icon checks and `py_compile app.py backup.py` passed. The previous OmniHub window was closed gracefully; a fresh `omnihub.bat` launch is running.
 
 ## Immediate Next Actions
 
