@@ -1,4 +1,4 @@
-# Version 0.8.0.0
+# Version 0.8.0.2
 
 # OmniHub
 
@@ -58,7 +58,7 @@ Small, self-contained utility tools, added one at a time.
 - **Slash Reverser** — sits to the right of the spreadsheet. Type or paste a path (e.g. `D:\Games\MUGEN\Ikemen_GO-v0.99.0-16x9`) and the **Output** box shows the same path with every slash flipped the other way: `\` → `/` (→ `D:/Games/MUGEN/Ikemen_GO-v0.99.0-16x9`), and `/` → `\` just as easily. It works in both directions, live as you type, and only touches `/` and `\` — the drive colon, underscores and the dots in version numbers stay exactly as typed. **Clicking the path box selects the whole path**, so the next thing you type or paste replaces it instead of being inserted into the middle (an empty box just gets the caret, as usual). Click the copy icon beside the output to put the result on the clipboard.
 
 ### To-do
-Add items with the **New item** input and **Add** button, or press **Enter**. Pending items appear in a separate panel at the top; completed items appear in **Done** at the bottom. Check an item to move it to **Done**, or uncheck a completed item to return it to **Pending**. The list scrolls as it grows and is saved automatically in `todos.json`.
+Add items with the **New item** input and **Add** button, or press **Enter**. Pending items appear in a separate panel at the top; completed items appear in **Done** at the bottom. Check an item to move it to **Done**, or uncheck a completed item to return it to **Pending**. Hover over a Done item to reveal a small **× icon** immediately after its text; clicking it asks for confirmation before permanently deleting that item. The list scrolls as it grows and is saved automatically in `todos.json`.
 
 ### Settings
 Choose where your data is stored, and back it up.

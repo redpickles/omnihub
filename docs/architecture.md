@@ -101,6 +101,7 @@ Tk's `PhotoImage` cannot display `.ico`, so the ICO container is parsed by hand:
 - `ToDoTab` stores the original list in `self.todos`; each checkbox command toggles that original index, then `save_todos()` and `_refresh_list()` move the row visually between the Pending and Done `LabelFrame`s. Unchecking a done item returns it to Pending.
 - The input supports both **Add** and **Return**. `_refresh_list()` destroys old rows and retains their `BooleanVar`s in `_check_vars` while widgets are alive.
 - A `tk.Canvas` with a `ttk.Scrollbar` holds both sections. Content `<Configure>` updates the canvas scroll region; canvas `<Configure>` sets the embedded frame width to the available list width.
+- Each Done row owns an initially unpacked 16×16 **×** `tk.Canvas`. The Done label keeps its natural width, and `<Enter>` bindings pack the icon with `side="left"` immediately after the text. `<Leave>` hides it only when the pointer is outside the row bounds, so moving between child widgets does not hide it prematurely. Its click binding asks for confirmation, then deletes the original list index and saves.
 
 ## Backup / Restore (`backup.py`)
 

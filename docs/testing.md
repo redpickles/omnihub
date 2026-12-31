@@ -3,6 +3,15 @@
 Recipe for checking Tk widgets without opening a visible window, plus what the
 current checks cover. Stdlib only; run from the project root.
 
+## Covered in the current run (Done-item hover deletion)
+
+Real pointer enter/leave checks passed with a mapped, topmost test window; `py_compile app.py backup.py` is clean.
+
+- Hovering a Done label packs the 16×16 × canvas immediately after the natural-width item text, not at the row's far right; leaving the whole row unpacks it, while moving from the label onto the icon keeps it packed.
+- The icon's synthesized click invokes the correct original item index. Cancelling leaves the list unchanged; confirming deletes and saves it.
+- Pending rows have no trash canvas, and the Done-only deletion handler rejects pending indexes.
+- Pointer-event gotcha: after Win32 `SetCursorPos`, allow a short delay and process updates before asserting hover state; an immediate update can miss the Enter event.
+
 ## Covered in the current run (To-do tab)
 
 Functional Tk checks plus export/import checks passed in throwaway data folders; `py_compile app.py backup.py` is clean.

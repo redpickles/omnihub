@@ -33,7 +33,7 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.8.0.0"  # single source of truth — bump here, nowhere else
+VERSION = "0.8.0.2"  # single source of truth — bump here, nowhere else
 LAST_UPDATED = "2026-12-31"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
@@ -2426,7 +2426,7 @@ class ToolsTab:
 
 
 class ToDoTab:
-    """A persistent to-do list with pending items above a separate Done section."""
+    """A persistent to-do list with hover-to-delete Done items."""
 
     def __init__(self, parent):
         self.parent = parent
@@ -2525,9 +2525,74 @@ class ToDoTab:
             )
             checkbox.pack(side="left")
             label_style = "Done.TLabel" if item["done"] else "TLabel"
-            ttk.Label(
+            label = ttk.Label(
                 row, text=item["text"], wraplength=650, style=label_style
-            ).pack(side="left", fill="x", expand=True, padx=(6, 0))
+            )
+            if item["done"]:
+                # Keep the label at its natural width so the delete icon sits
+                # immediately after the text instead of at the row's far right.
+                label.pack(side="left", padx=(6, 0))
+                icon = self._make_done_delete_icon(row, index)
+                for widget in (row, checkbox, label, icon):
+                    self._bind_done_hover(widget, row, icon)
+            else:
+                label.pack(side="left", fill="x", expand=True, padx=(6, 0))
+
+    def _make_done_delete_icon(self, row, index):
+        background = (
+            ttk.Style(self.parent).lookup("TFrame", "background") or "#f0f0f0"
+        )
+        icon = tk.Canvas(
+            row, width=16, height=16, background=background,
+            highlightthickness=0, cursor="hand2"
+        )
+        icon.create_line(4, 4, 12, 12, fill="#a33", width=2)
+        icon.create_line(12, 4, 4, 12, fill="#a33", width=2)
+        icon.bind(
+            "<Button-1>",
+            lambda event, index=index: self.delete_done_item(index),
+        )
+        return icon
+
+    def _bind_done_hover(self, widget, row, icon):
+        widget.bind("<Enter>", lambda event: self._show_done_delete(row, icon))
+        widget.bind(
+            "<Leave>", lambda event: self._hide_done_delete(row, icon, event)
+        )
+
+    def _show_done_delete(self, row, icon):
+        if not icon.winfo_manager():
+            icon.pack(side="left", padx=(4, 0))
+
+    def _hide_done_delete(self, row, icon, event):
+        # Moving between widgets within the row must not hide the icon before
+        # the pointer can reach it. Hide only after leaving the whole row.
+        x_root = getattr(event, "x_root", None)
+        y_root = getattr(event, "y_root", None)
+        if x_root is not None and y_root is not None:
+            left = row.winfo_rootx()
+            top = row.winfo_rooty()
+            inside = (
+                left <= x_root < left + row.winfo_width()
+                and top <= y_root < top + row.winfo_height()
+            )
+            if inside:
+                return
+        icon.pack_forget()
+
+    def delete_done_item(self, index):
+        if not 0 <= index < len(self.todos) or not self.todos[index]["done"]:
+            return
+        text = self.todos[index]["text"]
+        if not messagebox.askyesno(
+            APP_NAME,
+            f"Permanently delete this Done item?\n\n{text}",
+            parent=self.parent,
+        ):
+            return
+        del self.todos[index]
+        save_todos(self.todos)
+        self._refresh_list()
 
     def add_item(self, event=None):
         text = self.input_var.get().strip()

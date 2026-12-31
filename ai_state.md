@@ -1,6 +1,6 @@
 # AI Project State
 
-Last updated: 2026-12-31 · **v0.8.0.0** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
+Last updated: 2026-12-31 · **v0.8.0.2** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
 Deep detail (schemas, icon engine, dialogs, backup format, Tk gotchas, venv recipe): `docs/architecture.md`; headless-testing recipe and per-run coverage: `docs/testing.md`.
 
 ## Project Overview
@@ -10,7 +10,7 @@ One Tk window, six tabs, all persisting to JSON in a configurable data folder ac
 - **Folder Launcher** — frequently used folders by category, opened in Explorer; the context menu also copies a path or manages entries.
 - **App Launcher** — app-file shortcuts (`.exe`/`.bat`/`.cmd`/`.lnk`/`.html`) as an Android-home icon grid: `.exe` files show their embedded icon, other files a same-name `.ico` twin or a shared `favicon.ico`; double-click launches, drag reorders.
 - **Tools** — stacked utility panels: **KB → Bytes**, **Mini Simple Spreadsheet**, **Slash Reverser** (the last two side by side in one row).
-- **To-do** — directly after Tools; add items with input/Add or Enter. Checkboxes move items between scrollable **Pending** and **Done** panels; changes persist automatically.
+- **To-do** — directly after Tools; add items with input/Add or Enter. Checkboxes move items between scrollable **Pending** and **Done** panels. Hovering a Done row reveals a small **×** icon immediately after its text; confirmed clicks permanently delete it. Changes persist automatically.
 - **Settings** — choose the data folder; **Export data…** / **Import data…** move everything (data files + app icons) through one dated `.zip`.
 - **About** — app name + version and the last updated date, both rendered from `VERSION` / `LAST_UPDATED`.
 
@@ -20,7 +20,7 @@ One Tk window, six tabs, all persisting to JSON in a configurable data folder ac
 
 | File | Purpose |
 |---|---|
-| `app.py` (~2620 lines) | The whole app: single-instance guard, persistence, settings, icon engine, six tabs, dialogs |
+| `app.py` (~2720 lines) | The whole app: single-instance guard, persistence, settings, icon engine, six tabs, dialogs |
 | `backup.py` (~245 lines) | Export/import archive format: manifest, icon collection, restore. **Never imports `app.py`** — the caller injects everything |
 | `omnihub.bat` | Launcher: activates/creates `venv/`, installs `requirements.txt`, `pause` only on failure |
 | `settings.json` | `{"data_folder": ...}`, **next to `app.py`**, git-**ignored**; absent/corrupt → default `data/` |
@@ -57,9 +57,9 @@ Detail in `docs/architecture.md`:
 
 ## Latest Session Delta
 
-HEAD is the centered category picker (v0.7.9.7); the working tree adds the To-do tab (v0.8.0.0, uncommitted).
+HEAD is **Add persistent to-do tab** (v0.8.0.0); the working tree adds Done-item hover deletion with a smaller adjacent × icon (v0.8.0.2, uncommitted).
 
-- **To-do** — input/Add and Enter create trimmed, nonempty items; checkbox commands toggle the original item index, save, and rebuild separate Pending/Done panels. Done items can be unchecked to return them to Pending. `todos.json` is created on data-folder selection and included in export/import. Headless checks passed for creation, checkbox movement, persistence, tab order, reload, and backup round-trip; `py_compile` is clean. The running instance was closed gracefully and relaunched with `omnihub.bat`; the new window was verified. Version 0.7.9.7 → 0.8.0.0.
+- **Done-item deletion** — hovering any part of a Done row reveals a 16×16 × canvas immediately after the natural-width item text, not at the far right. Enter/Leave handlers keep it visible while moving within the row and hide it after leaving. Clicking asks `messagebox.askyesno`; cancel and pending-item guards are no-ops, while confirmation deletes and saves. Size, adjacent position, real pointer enter/leave, within-row movement, icon click, cancel/confirm, persistence, and pending guard checks passed; original to-do regression checks also passed. The running instance was closed gracefully and relaunched with `omnihub.bat`; the new 0.8.0.2 window was verified. Version 0.8.0.1 → 0.8.0.2.
 
 ## Immediate Next Actions
 
