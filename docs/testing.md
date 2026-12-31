@@ -6,6 +6,7 @@ current checks cover. Stdlib only; run from the project root.
 ## Covered in the current run (note dialog centering)
 
 - `py_compile app.py backup.py` passed. Isolated Tk checks used a real 800×520 parent and Win32 `GetWindowRect`; New note, Edit note and Choose a category each had an exact (0, 0) center delta from the parent after mapping.
+- The note editor remains 520×360. Its text, scrollbar, Save and Cancel are all mapped and inside the dialog, with Save/Cancel below the editor. Packing the bottom row and scrollbar before the expanding widgets prevents cropping.
 
 ## Covered in the current run (Notes tab)
 

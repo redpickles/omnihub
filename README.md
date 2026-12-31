@@ -1,4 +1,4 @@
-# Version 0.9.0.1
+# Version 0.9.0.2
 
 # OmniHub
 
@@ -60,9 +60,9 @@ Small, self-contained utility tools, added one at a time.
 ### Notes
 Keep multiline notes in a scrollable card grid.
 
-- **Add note…** opens a centered multiline editor; saving creates a new note, while cancel leaves the list unchanged.
+- **Add note…** opens a centered multiline editor with a full-width text area and Save/Cancel along the bottom; saving creates a new note, while cancel leaves the list unchanged.
 - Each card shows a whitespace-normalized, truncated preview. Click a card to expand it into a full-text view.
-- Full view has **Back to notes**, an **Edit icon**, and a **Trash icon** at the top right. Editing reuses the same centered multiline editor; deleting asks for confirmation.
+- Full view has **Back to notes**, an **Edit icon**, and a **Trash icon** at the top right. Editing reuses the same editor layout; deleting asks for confirmation.
 - Notes are saved automatically in `notes.json` in the configured data folder and are included in backups.
 
 ### To-do

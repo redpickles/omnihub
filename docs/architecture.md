@@ -116,7 +116,7 @@ Tk's `PhotoImage` cannot display `.ico`, so the ICO container is parsed by hand:
 
 - `NotesTab` loads `notes.json` and displays fixed-size white cards in a responsive `tk.Canvas` grid. Each card binds its frame and preview label to `open_note(index)`; previews collapse whitespace and truncate at 120 characters with an ellipsis, while the stored text remains unchanged.
 - `open_note()` switches to a disabled, scrollable `tk.Text` full view. The header packs Back on the left and 24×24 Edit/Trash canvases on the right. Edit opens `NoteEditorDialog` with the current text; Trash asks for confirmation before deleting. Add uses the same dialog with empty initial text.
-- `NoteEditorDialog` is a modal `tk.Toplevel` with a multiline `tk.Text`, Save/Cancel buttons, and `_safe_grab()`. It returns trimmed text or `None`; whitespace-only saves are rejected. Every mutation calls `save_notes()` and refreshes the appropriate view. `reload()` re-reads the file after data-folder changes or imports.
+- `NoteEditorDialog` is a modal `tk.Toplevel` fixed at 520×360, centered in the main window. A bottom Save/Cancel row is packed before a full-width editor container; the scrollbar is packed before the expanding text widget so neither is hidden. It returns trimmed text or `None`; whitespace-only saves are rejected. Every mutation calls `save_notes()` and refreshes the appropriate view. `reload()` re-reads the file after data-folder changes or imports.
 
 ## Backup / Restore (`backup.py`)
 

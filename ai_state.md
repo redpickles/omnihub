@@ -1,6 +1,6 @@
 # AI Project State
 
-Last updated: 2026-12-31 · **v0.9.0.1** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
+Last updated: 2026-12-31 · **v0.9.0.2** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
 Deep detail: `docs/architecture.md`; testing recipe and coverage: `docs/testing.md`.
 
 ## Project Overview
@@ -59,10 +59,10 @@ Detail in `docs/architecture.md`:
 
 ## Latest Session Delta
 
-HEAD is **Add Notes tab with persistence and backup support**; the working tree centers both note dialogs through a shared helper (v0.9.0.1, uncommitted).
+HEAD is **Center note dialogs within the app window**; the working tree fixes the note editor layout (v0.9.0.2, uncommitted).
 
-- `_center_dialog_in_window` now serves `_CategoryPickerDialog` and `NoteEditorDialog`. Isolated Tk checks confirmed exact Win32 center matches for New note, Edit note and Choose a category in an 800×520 parent; `py_compile app.py backup.py` passed.
-- The previous OmniHub window was closed gracefully with `WM_CLOSE`; a fresh `omnihub.bat` launch is running.
+- `NoteEditorDialog` remains 520×360 and centered. Save/Cancel occupy a bottom row, while the editor and scrollbar fill the full width above them. Packing the bottom row and scrollbar before expanding widgets keeps every control visible.
+- Isolated Tk geometry checks and `py_compile app.py backup.py` passed. The previous OmniHub window was closed gracefully; a fresh `omnihub.bat` launch is running.
 
 ## Immediate Next Actions
 

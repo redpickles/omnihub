@@ -34,7 +34,7 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.9.0.1"  # single source of truth — bump here, nowhere else
+VERSION = "0.9.0.2"  # single source of truth — bump here, nowhere else
 LAST_UPDATED = "2026-12-31"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
@@ -2703,23 +2703,25 @@ class NoteEditorDialog(tk.Toplevel):
         _center_dialog_in_window(self, parent, width, height)
         self.result = None
 
-        self.text = tk.Text(
-            self, wrap="word", font=("Segoe UI", 11), undo=False
-        )
-        scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.text.yview)
-        self.text.configure(yscrollcommand=scrollbar.set)
-        self.text.pack(
-            side="left", fill="both", expand=True, padx=(12, 0), pady=(12, 0)
-        )
-        scrollbar.pack(side="right", fill="y", padx=(0, 12), pady=(12, 0))
-        self.text.insert("1.0", initial_text or "")
-
+        # Reserve the bottom row before the expanding editor so the buttons stay visible.
         buttons = ttk.Frame(self, padding=(12, 8))
-        buttons.pack(fill="x")
+        buttons.pack(side="bottom", fill="x")
         ttk.Button(buttons, text="Save", command=self._save).pack(
             side="right", padx=(6, 0)
         )
         ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right")
+
+        editor = ttk.Frame(self)
+        editor.pack(fill="both", expand=True, pady=(12, 0))
+        self.text = tk.Text(
+            editor, wrap="word", font=("Segoe UI", 11), undo=False
+        )
+        scrollbar = ttk.Scrollbar(editor, orient="vertical", command=self.text.yview)
+        self.text.configure(yscrollcommand=scrollbar.set)
+        # Reserve the scrollbar's width before the expanding text widget.
+        scrollbar.pack(side="right", fill="y")
+        self.text.pack(side="left", fill="both", expand=True)
+        self.text.insert("1.0", initial_text or "")
 
         _safe_grab(self)
         self.text.focus_set()
