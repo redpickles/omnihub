@@ -34,7 +34,7 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.9.0.4"  # single source of truth — bump here, nowhere else
+VERSION = "0.9.0.7"  # single source of truth — bump here, nowhere else
 LAST_UPDATED = "2026-12-31"  # date of the latest feature release (YYYY-MM-DD)
 PIN_COLOR = "#1769aa"
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
@@ -2754,6 +2754,7 @@ class NotesTab:
 
     CARD_W = 180
     CARD_H = 110
+    COLUMNS = 4
     PREVIEW_CHARS = 120
     CARD_BG = "#ffffff"
 
@@ -2823,7 +2824,7 @@ class NotesTab:
             body,
             wrap="word",
             state="disabled",
-            font=("Segoe UI", 11),
+            font=("Segoe UI", 10),
             background=self.CARD_BG,
             relief="flat",
             highlightthickness=0,
@@ -2841,8 +2842,8 @@ class NotesTab:
         self.canvas.configure(scrollregion=self.canvas.bbox("all"))
 
     def _relayout(self, event=None):
-        """Reflow cards as the available canvas width changes."""
-        cols = max(1, self.canvas.winfo_width() // (self.CARD_W + 10))
+        """Arrange the fixed-size cards in four columns."""
+        cols = self.COLUMNS
         for i, card in enumerate(self.cards):
             card.grid(row=i // cols, column=i % cols, padx=5, pady=5)
         self.inner.configure(width=cols * (self.CARD_W + 10))
@@ -2868,7 +2869,13 @@ class NotesTab:
             )
             hint.grid(row=0, column=0)
         else:
-            for index, note in enumerate(self.notes):
+            # Stable-sort pinned notes first without changing the persisted order.
+            # Keeping original indexes ensures card clicks still open the right note.
+            display_notes = sorted(
+                enumerate(self.notes),
+                key=lambda pair: not pair[1].get("pinned", False),
+            )
+            for index, note in display_notes:
                 pinned = note.get("pinned", False)
                 card = tk.Frame(
                     self.inner,
@@ -2881,7 +2888,9 @@ class NotesTab:
                     highlightbackground=PIN_COLOR,
                     highlightcolor=PIN_COLOR,
                 )
-                card.grid_propagate(False)
+                # Previews are packed inside each card, so disable pack propagation
+                # to keep every card at the requested width and height.
+                card.pack_propagate(False)
                 preview = tk.Label(
                     card,
                     text=self._preview(note["text"]),

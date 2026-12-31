@@ -20,13 +20,29 @@ current checks cover. Stdlib only; run from the project root.
 - Pinned cards and the full text view have 2px `#1769aa` highlight borders; unpinning removes them. Editing preserves the pin state, adding starts unpinned, and confirmed deletion still works.
 - Existing To-do pinning and its pinned-label color still pass regression checks.
 
+## Covered in the current run (Full-note font)
+
+- The full-note `Text` widget is configured and resolves to **Segoe UI 10 pt, normal weight** in a temporary Tk instance. The note editor dialog remains unchanged.
+
+## Covered in the current run (Notes pinned-first ordering)
+
+- Four notes with interleaved pinned states display pinned notes first, while the JSON retains original insertion order and relative order within each group.
+- Clicking the first displayed card opens the correct original note index. Pin/unpin and `reload()` preserve pinned-first ordering and saved state.
+- Editing by original index after reordering changes the intended note without changing its pin state.
+- Tests used a throwaway data folder; real settings and live app data were not used.
+
+## Covered in the current run (Notes card layout)
+
+- Six notes with different preview lengths and one pinned note all measured exactly **180×110**. The first four occupied columns 0–3 of row 0; the remaining two wrapped to row 1. The pinned highlight border did not change the card dimensions.
+- The grid used a throwaway data folder and an 800×520 parent; real settings and live app data were not used.
+
 ## Covered in the current run (Notes tab)
 
 Isolated Tk and backup checks passed in throwaway data folders; `py_compile app.py backup.py` is clean. Real settings and live data were not used.
 
 - The notebook order is Folder Launcher / App Launcher / Tools / **Notes** / To-do / Settings / About.
-- Notes render as fixed-size card boxes in a responsive, scrollable grid. Previews normalize whitespace and truncate long text with an ellipsis; clicking a card opens the exact full text in a disabled, scrollable full-view `Text` widget.
-- Full view has Back, Edit and Trash canvas icons at the top right. The real multiline editor saves trimmed text, rejects whitespace-only input, and returns `None` on cancel.
+- Notes render as consistent 180×110 card boxes in a four-column scrollable grid. Previews normalize whitespace and truncate long text with an ellipsis; clicking a card opens the exact full text in a disabled, scrollable full-view `Text` widget.
+- Full view has Back, Pin, Edit and Trash canvas icons at the top right. The real multiline editor saves trimmed text, rejects whitespace-only input, and returns `None` on cancel.
 - Add, edit, cancel, confirmed deletion, invalid-index guards, reload, and persistence in `notes.json` pass. Export includes `notes.json`, and import restores it into another temporary data folder.
 
 ## Covered in the current run (To-do pinning)
