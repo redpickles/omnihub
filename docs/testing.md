@@ -33,15 +33,15 @@ current checks cover. Stdlib only; run from the project root.
 
 ## Covered in the current run (Notes card layout)
 
-- Six notes with different preview lengths and one pinned note all measured exactly **180×110**. The first four occupied columns 0–3 of row 0; the remaining two wrapped to row 1. The pinned highlight border did not change the card dimensions.
-- The grid used a throwaway data folder and an 800×520 parent; real settings and live app data were not used.
+- In the real 800×520 `MainApp` layout, the canvas is 751 px wide, cards are uniformly **177×110**, and the rightmost card ends at 743 px. At 600×520, cards are uniformly **127×110** and still fit. Four columns and row wrapping pass at both sizes.
+- A separate six-note standalone check confirmed uniform **180×110** cards at 800×520, including a pinned card. All checks used throwaway data; real settings and live app data were not used.
 
 ## Covered in the current run (Notes tab)
 
 Isolated Tk and backup checks passed in throwaway data folders; `py_compile app.py backup.py` is clean. Real settings and live data were not used.
 
 - The notebook order is Folder Launcher / App Launcher / Tools / **Notes** / To-do / Settings / About.
-- Notes render as consistent 180×110 card boxes in a four-column scrollable grid. Previews normalize whitespace and truncate long text with an ellipsis; clicking a card opens the exact full text in a disabled, scrollable full-view `Text` widget.
+- Notes render as consistent card boxes in a four-column scrollable grid, narrowed uniformly to fit the canvas beside the scrollbar. Previews normalize whitespace and truncate long text with an ellipsis; clicking a card opens the exact full text in a disabled, scrollable full-view `Text` widget.
 - Full view has Back, Pin, Edit and Trash canvas icons at the top right. The real multiline editor saves trimmed text, rejects whitespace-only input, and returns `None` on cancel.
 - Add, edit, cancel, confirmed deletion, invalid-index guards, reload, and persistence in `notes.json` pass. Export includes `notes.json`, and import restores it into another temporary data folder.
 
