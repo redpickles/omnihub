@@ -1,6 +1,6 @@
 # AI Project State
 
-Last updated: 2026-12-19 · **v0.7.9.6** · single-window Tk desktop app · project root `D:\_Apps\Utils\omnihub`.
+Last updated: 2026-12-31 · **v0.7.9.7** · single-window Tk desktop app · project root `D:\_Apps\Utils\omnihub`.
 Deep detail (schemas, icon engine, dialogs, backup format, Tk gotchas, venv recipe): `docs/architecture.md`; headless-testing recipe and per-run coverage: `docs/testing.md`.
 
 ## Project Overview
@@ -55,9 +55,9 @@ Detail in `docs/architecture.md`:
 
 ## Latest Session Delta
 
-HEAD is the 24-bit DIB fix (v0.7.9.6); the single-instance guard is the commit before it.
+HEAD is the 24-bit DIB fix (v0.7.9.6); the working tree adds the dialog-centering fix (v0.7.9.7, uncommitted).
 
-- **24-bit DIB icons** — the engine only decoded PNG + 32-bit DIB entries, so a folder `favicon.ico` with a single 24-bit entry fell back to the folder icon. `_dib_to_photoimage` now also decodes 24-bit DIBs (BGR rows; transparency from the MSB-first AND mask); `decodable` accepts bitcount 24. Verified headlessly (17 checks). Version 0.7.9.5 → 0.7.9.6.
+- **Centered category picker** — `_CategoryPickerDialog` ("Choose a category", used by Add folder… and Change category…) now centers within the main window: Win32 `GetWindowRect` gives the top-level's final screen rect, and the centered request is corrected by the measured frame offset `FRAME_DX/FRAME_DY` (8×31) — `wm geometry` positions land shifted by exactly that on map. Verified headlessly (dialog center == window center). Version 0.7.9.6 → 0.7.9.7.
 
 ## Immediate Next Actions
 

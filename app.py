@@ -31,8 +31,8 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.7.9.6"  # single source of truth — bump here, nowhere else
-LAST_UPDATED = "2026-12-19"  # date of the latest feature release (YYYY-MM-DD)
+VERSION = "0.7.9.7"  # single source of truth — bump here, nowhere else
+LAST_UPDATED = "2026-12-31"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
 
@@ -854,8 +854,10 @@ class _CategoryPickerDialog(tk.Toplevel):
     def __init__(self, parent, categories, default=None):
         super().__init__(parent)
         self.title("Choose a category")
-        self.geometry("360x190")
+        width, height = 360, 190
+        self.geometry(f"{width}x{height}")
         self.transient(parent)
+        self._center_in_window(parent, width, height)
         self.result = None
 
         ttk.Label(
@@ -891,6 +893,28 @@ class _CategoryPickerDialog(tk.Toplevel):
             self.new_entry.focus_set()
         else:
             self.focus_set()
+
+    # Windows frame offset between the position `wm geometry` requests and
+    # where the window actually lands (border + title bar). Measured on this
+    # display setup; centering subtracts it so the dialog lands exactly
+    # centered. Re-measure if display scaling ever changes.
+    FRAME_DX, FRAME_DY = 8, 31
+
+    def _center_in_window(self, parent, width, height):
+        """Center the dialog within the main app's window.
+
+        `GetWindowRect` reports the window's final screen rectangle (the same
+        coordinates Tk reports via `winfo_rootx`), so the dialog's requested
+        position is corrected by the frame offset before being centered in
+        that rectangle.
+        """
+        top = parent.winfo_toplevel()
+        top.update_idletasks()
+        rect = (ctypes.c_long * 4)()  # left, top, right, bottom
+        ctypes.windll.user32.GetWindowRect(top.winfo_id(), rect)
+        x = rect[0] + max(0, (rect[2] - rect[0] - width) // 2) - self.FRAME_DX
+        y = rect[1] + max(0, (rect[3] - rect[1] - height) // 2) - self.FRAME_DY
+        self.geometry(f"{width}x{height}+{x}+{y}")
 
     def _on_combo_select(self, event=None):
         if self.combo.get() == self.NEW:

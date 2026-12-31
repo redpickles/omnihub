@@ -56,6 +56,7 @@ Tk's `PhotoImage` cannot display `.ico`, so the ICO container is parsed by hand:
 - `tk.Toplevel` + `grab_set()` (wrapped by `_safe_grab()`, which tolerates an unmapped window) + `focus_set()`; the result is read with `wait_window()`.
 - Cancel means `None`; every caller checks for it.
 - In-place mutation helpers return a success flag; the caller persists and refreshes.
+- `_CategoryPickerDialog` (Add folder… and Change category…) centers itself in the main window: `_center_in_window` takes the top-level's final screen rect from Win32 `GetWindowRect` (identical to `winfo_rootx`) and requests the centered position minus the measured frame offset `FRAME_DX/FRAME_DY` (8×31 = border + title bar), because `wm geometry` positions land shifted by exactly that on map. Re-measure if display scaling changes.
 
 ## Folder Launcher Internals
 
@@ -109,6 +110,7 @@ Tk's `PhotoImage` cannot display `.ico`, so the ICO container is parsed by hand:
 - `tkfont.Font(font="TkDefaultFont", weight="bold")` silently stays **normal** — when `font` is supplied, `Font.__init__` copies `font actual` and discards every other keyword. Create the font, then call `.configure(weight="bold")`.
 - A `tkfont.Font` deletes its named font when garbage-collected, so the object must stay referenced (`SettingsTab._heading_font`). The tab object itself survives because Tkinter's callback registry holds the buttons' `command=self.…` bound methods.
 - Headless testing: a `withdraw()`n root reports winfo size 1×1 — call `deiconify()` + `update()` before geometry asserts (`pack_propagate(False)` cells then measure their real pixel size).
+- On Windows, a `wm geometry` `+x+y` request lands shifted by the window frame (measured here: +8/+31) once mapped, while `winfo_rootx`/`GetWindowRect` report the final rect — center a dialog by requesting its position minus that offset (see `_CategoryPickerDialog._center_in_window`).
 - Keyboard shortcuts on Windows: a plain Ctrl+letter sends the lowercase-derived virtual event (`<Control-c>`; uppercase `<Control-C>` only with Shift) — bind both. Non-Latin keyboard layouts (e.g. Cyrillic) match **neither** name (bpo-46052), but the `<Key>` event always fires and `event.char` is the control character (code 3 for Ctrl+C) — a `<Key>` binding guarded on `event.char == "\x03"` is layout-proof.
 - `event_generate` fires the bindings for the virtual-event name you pass, with caveats measured in this project: the target must be **mapped** (on a `withdraw()`n root, a synthesized `<KeyPress-X>` never reached the Entry), and bare `<Key>`/`<KeyPress>` without a keysym does nothing — use `<KeyPress-X>`. Mapped widgets **do** accept synthesized `<Button-1>`/`<ButtonRelease-1>` (`-x`, `-y`, `-button 1`) and `<<Paste>>`. It still cannot produce a real control-character `event.char`, so the Ctrl+C guard is exercised with a faithful fake event object.
 
