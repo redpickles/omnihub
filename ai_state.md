@@ -1,6 +1,6 @@
 # AI Project State
 
-Last updated: 2026-12-31 · **v0.9.0.0** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
+Last updated: 2026-12-31 · **v0.9.0.1** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
 Deep detail: `docs/architecture.md`; testing recipe and coverage: `docs/testing.md`.
 
 ## Project Overview
@@ -59,10 +59,11 @@ Detail in `docs/architecture.md`:
 
 ## Latest Session Delta
 
-HEAD is **Use blue text for pinned to-do items** (v0.8.0.4); the working tree adds the Notes tab and backup/persistence integration (v0.9.0.0, uncommitted).
+HEAD is **Add Notes tab with persistence and backup support**; the working tree centers both note dialogs through a shared helper (v0.9.0.1, uncommitted).
 
-- **Notes** — `notes.json` uses `{"notes": [{"text": "..."}]}` and is created when the data folder changes. The notebook order is Folder Launcher / App Launcher / Tools / Notes / To-do / Settings / About. Cards show normalized, ellipsized previews; the full view preserves multiline text and has Back, Edit and Trash controls. Add/edit/cancel/delete, reload, tab order, export and import passed isolated Tk checks. Backup format is now 2 and includes `notes.json`. The previous app instance was closed gracefully and a fresh `omnihub.bat` launch is running.
+- `_center_dialog_in_window` now serves `_CategoryPickerDialog` and `NoteEditorDialog`. Isolated Tk checks confirmed exact Win32 center matches for New note, Edit note and Choose a category in an 800×520 parent; `py_compile app.py backup.py` passed.
+- The previous OmniHub window was closed gracefully with `WM_CLOSE`; a fresh `omnihub.bat` launch is running.
 
 ## Immediate Next Actions
 
-1. Optionally validate folder entries at load time in `load_store()` (flag/drop missing paths) — `app.py`.
+1. No follow-up required.
