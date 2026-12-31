@@ -6,8 +6,8 @@ Companion to `ai_state.md`. Details too verbose for working memory but costly to
 
 - `load_settings()`/`save_settings()` ↔ `settings.json`, which **always lives next to `app.py`** (`SETTINGS_FILE` is derived from `os.path.abspath(__file__)`, so it follows the script, not the CWD).
 - Default when absent/corrupt: `{"data_folder": default_data_folder()}` = `<script dir>\data`.
-- `set_data_folder(folder)` sets the `CONFIG_FILE`/`APPS_FILE` globals and creates `folders.json`/`apps.json` there if missing — **never overwrites**, and **never creates the folder itself** (`OSError` if a caller passes a nonexistent path).
-- Loaders `load_store()`/`load_apps()` are tolerant: missing or malformed JSON → empty store, never a crash. `load_store()` also migrates the legacy flat `folders.json` into a single "Uncategorized" category.
+- `set_data_folder(folder)` sets the `CONFIG_FILE`/`APPS_FILE`/`TODOS_FILE` globals and creates `folders.json`/`apps.json`/`todos.json` there if missing — **never overwrites**, and **never creates the folder itself** (`OSError` if a caller passes a nonexistent path).
+- Loaders `load_store()`/`load_apps()`/`load_todos()` are tolerant: missing or malformed JSON → empty data, never a crash. `load_store()` also migrates the legacy flat `folders.json` into a single "Uncategorized" category.
 - All savers go through `_atomic_write()` (temp file + `os.replace`) so a crash can't leave half-written JSON.
 
 ## Schemas
@@ -29,6 +29,15 @@ Companion to `ai_state.md`. Details too verbose for working memory but costly to
 ```
 
 - `name` is freely renamable; `path` drives both launch and icon lookup: for `.exe` files the **icon embedded in the executable** is read first (PE resource walk, see Icon Engine), otherwise a **same-basename `.ico` twin** in the same directory (`foo.bat` ↔ `foo.ico`), then a **`favicon.ico`** in the same directory, else the generic folder icon (`_icon_for` in `app.py`).
+
+`todos.json`:
+
+```json
+{"todos": [{"text": "...", "done": false}]}
+```
+
+- Items retain insertion order. `done` selects the displayed section; pending and done rows each preserve their relative order in the original list.
+- Empty/whitespace-only input is ignored. Loading skips malformed or empty entries and treats only JSON `true` as done.
 
 ## Icon Engine
 
@@ -87,11 +96,17 @@ Tk's `PhotoImage` cannot display `.ico`, so the ICO container is parsed by hand:
 - Both the entry and the output label are created with `width=1`. A `tk.Entry` defaults to **60 characters**, which would request more width than the space beside the spreadsheet and silently grow the window; `width=1` keeps the *request* tiny while `fill="x"`/`fill="x", expand=True` stretches the widget to whatever the row offers. Long text is clipped at the panel edge — the copy icon still hands over the full value.
 - `_make_copy_button(parent, get_value, padx=…)` is the shared 30×30 button (24×24 `tk.Canvas` glyph, hand cursor, tooltip, click-to-copy) used by both tools; it returns the canvas. `_copy_value(canvas, get_value)` copies `get_value().strip()` (empty = no-op, no clipboard write) and flashes the glyph via `_draw_copy_icon(canvas, accent=True)`, redrawn after 350ms. `_draw_copy_icon` now takes the canvas it paints — it no longer touches a single shared `self._copy_canvas`, so each tool's icon flashes independently.
 
+## To-do internals
+
+- `ToDoTab` stores the original list in `self.todos`; each checkbox command toggles that original index, then `save_todos()` and `_refresh_list()` move the row visually between the Pending and Done `LabelFrame`s. Unchecking a done item returns it to Pending.
+- The input supports both **Add** and **Return**. `_refresh_list()` destroys old rows and retains their `BooleanVar`s in `_check_vars` while widgets are alive.
+- A `tk.Canvas` with a `ttk.Scrollbar` holds both sections. Content `<Configure>` updates the canvas scroll region; canvas `<Configure>` sets the embedded frame width to the available list width.
+
 ## Backup / Restore (`backup.py`)
 
 - **Why zip:** `zipfile` is stdlib (7z has no stdlib support; `.gz` alone holds one stream, so several files would mean tar.gz) and Windows Explorer opens `.zip` unaided. Compression is `ZIP_DEFLATED` (needs `zlib`, which the icon engine already requires).
 - **`backup.py` imports nothing from `app.py`** — the caller passes `data_folder`, `settings_file`, `apps`, `icon_resolver`, `app_name`, `version`. That avoids a circular import (`app.py` → `backup`) and lets the archive format be tested standalone. `APP_NAME`/`VERSION` therefore stay single-sourced in `app.py`; even the export filename prefix comes from `APP_NAME.lower() + "-backup"`.
-- **Archive layout:** `manifest.json` (format, app, app_version, `exported` timestamp, source `data_folder`, `data` names, `icons` mappings, `reference`), then `folders.json` / `apps.json` at the root, `settings.json` (reference only — **never** restored, it names one machine's paths), and `icons/NNN-name.ico`. `FORMAT_VERSION = 1` gates newer-than-we-can-read archives.
+- **Archive layout:** `manifest.json` (format, app, app_version, `exported` timestamp, source `data_folder`, `data` names, `icons` mappings, `reference`), then `folders.json` / `apps.json` / `todos.json` at the root, `settings.json` (reference only — **never** restored, it names one machine's paths), and `icons/NNN-name.ico`. `FORMAT_VERSION = 1` gates newer-than-we-can-read archives.
 - **Icons are collected, not assumed.** They live next to the app files, so `collect_icons(apps, resolve_icon_path)` walks the app list; a shared `favicon.ico` is stored once (deduped by `os.path.normcase`), and the `NNN-` index keeps arcnames unique across folders. Each manifest entry records `source` (the absolute `.ico` path) and `app` so an import can put it back.
 - **`resolve_icon_path(app_path)`** (module level, icon engine) is the *only* place the twin-then-`favicon.ico` rule is written; `AppLauncherTab._icon_for` and backups both use it, so they can't disagree.
 - **Restore is deliberately conservative:** data files go through a local atomic write (same idiom as `app.py`'s `_atomic_write`, duplicated on purpose to keep the module standalone); icons are written only when their folder already exists, skipped as `identical` when the bytes match, and never create directories. `import_zip` rejects manifest data names whose `basename != name` (zip-slip), and reports rather than crashes on junk manifest entries. `same_path()` (module level) compares the archive's recorded data folder against the current one, purely for the confirmation wording.
@@ -99,7 +114,7 @@ Tk's `PhotoImage` cannot display `.ico`, so the ICO container is parsed by hand:
 - **Both dialogs start in the data folder, but only while it exists** (`initialdir=folder if os.path.isdir(folder) else None`). A network or removable drive can vanish mid-session, and Tk's `_options` strips a `None` argument entirely rather than pointing the dialog at a missing path — that behavior is asserted in the checks because the guard depends on it.
 - **Settings tab layout:** one frame, two sections — **Data folder** and **Backup**, both bold through `self._heading_font` — each a button row with plain-weight wording under it. Only those two headings are bold; the checks assert that too.
 
-## Tk 8.6.15 Gotchas
+## Tk Gotchas
 
 - Treeview items insert **closed** by default — pass `open=True` or children stay hidden.
 - `tree.parent()` returns `''`, not `None`, for root items.
@@ -118,4 +133,4 @@ Tk's `PhotoImage` cannot display `.ico`, so the ICO container is parsed by hand:
 
 - The venv is a local artifact (git-ignored) and needs no packages: `requirements.txt` is intentionally empty because the app is stdlib-only.
 - If recreating, run `python -m venv --clear venv` from the project root. A venv copied from another project keeps that project's path in `activate.bat`/`pyvenv.cfg` and silently activates the wrong interpreter.
-- Verified environment: Python 3.13.15, Tk 8.6.15.
+- Verified environment: Python 3.12.7, Tk 8.6.13.

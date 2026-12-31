@@ -10,6 +10,7 @@ Archive layout:
     manifest.json      what's inside, where each file came from, and when it was made
     folders.json       data files, stored at the archive root by basename
     apps.json
+    todos.json
     settings.json      copied for reference only — never restored, it names one machine's paths
     icons/NNN-name.ico every icon the App Launcher uses
 
@@ -29,7 +30,7 @@ from datetime import datetime
 
 MANIFEST_NAME = "manifest.json"
 FORMAT_VERSION = 1  # bump when the archive layout changes
-DATA_FILENAMES = ("folders.json", "apps.json")  # restorable files, by name in the data folder
+DATA_FILENAMES = ("folders.json", "apps.json", "todos.json")  # restorable files in the data folder
 SETTINGS_FILENAME = "settings.json"  # archived for reference, never restored
 ICON_DIR = "icons"
 COMPRESSED = ".zip"

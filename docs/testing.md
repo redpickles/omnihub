@@ -3,6 +3,16 @@
 Recipe for checking Tk widgets without opening a visible window, plus what the
 current checks cover. Stdlib only; run from the project root.
 
+## Covered in the current run (To-do tab)
+
+Functional Tk checks plus export/import checks passed in throwaway data folders; `py_compile app.py backup.py` is clean.
+
+- Add button handler, Enter binding and whitespace-only guard; input clears after a successful add.
+- Invoking a real checkbox moves the item from Pending to Done; unchecking moves it back. Counts and checkbox values update correctly.
+- Changes persist in `todos.json`, and `reload()` restores them.
+- Whole-app notebook order is Folder Launcher / App Launcher / Tools / To-do / Settings / About.
+- Export includes `todos.json`, and import restores its contents into another temporary data folder. Real `settings.json` and live app data are not used by the checks.
+
 ## Covered in this run (icon engine: 24-bit DIB icons)
 
 17 checks, all passing; `py_compile app.py backup.py` clean. Trigger: a folder's
@@ -32,7 +42,7 @@ Headless checks plus a real two-process run, all passing; `py_compile` clean.
 
 ## Environment
 
-- Verified: Python 3.13.15, Tcl/Tk 8.6.15, Windows.
+- Verified: Python 3.12.7, Tcl/Tk 8.6.13, Windows.
 - Syntax check first: `python -m py_compile app.py backup.py`.
 
 ## Build a tab in isolation
@@ -73,7 +83,7 @@ main = appmod.MainApp(root, {"data_folder": folder})
 
 Notes:
 
-- Never call `main()` from a check: it resolves the data folder, may prompt, and writes the real `settings.json`. `set_data_folder()` repoints the module globals **in-process only** — nothing on disk outside the temp folder is touched.
+- Never call `main()` from a check: it resolves the data folder, may prompt, and writes the real `settings.json`. `set_data_folder()` repoints the module globals (`CONFIG_FILE`, `APPS_FILE`, `TODOS_FILE`) **in-process only** — nothing on disk outside the temp folder is touched.
 - `MainApp` doesn't keep a reference to its `SettingsTab`, so reach buttons by walking `root`'s widget tree, and build a standalone `appmod.SettingsTab(...)` when you need to invoke handlers.
 - Snapshot the real `settings.json` and a listing of the live data folder before and after, and assert both are unchanged — the one-line guard that proves a test run was harmless.
 

@@ -13,8 +13,10 @@ Tabs:
     (e.g. app-name.ico next to app-name.bat) if one exists, otherwise a favicon.ico
     in the same folder if that exists, otherwise a generic folder icon. Double-click to
     launch the app.
-  * Settings — choose the data folder where apps.json and folders.json are
-    stored; both files are created automatically if they don't exist. Also
+  * Tools — small utility panels.
+  * To-do — pending and completed items, persisted to todos.json.
+  * Settings — choose the data folder where apps.json, folders.json and todos.json are
+    stored; all files are created automatically if they don't exist. Also
     exports everything (data plus app icons) to one dated .zip archive, and
     imports such an archive back.
   * About — show the app name, version (see VERSION), and last updated date.
@@ -31,7 +33,7 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.7.9.7"  # single source of truth — bump here, nowhere else
+VERSION = "0.8.0.0"  # single source of truth — bump here, nowhere else
 LAST_UPDATED = "2026-12-31"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
@@ -203,6 +205,36 @@ def save_apps(apps):
     _atomic_write(APPS_FILE, json.dumps({"apps": apps}, ensure_ascii=False, indent=2))
 
 
+TODOS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "todos.json")
+
+
+def load_todos():
+    """Load to-do items from todos.json. Returns a list of {text, done}."""
+    if not os.path.exists(TODOS_FILE):
+        return []
+    try:
+        with open(TODOS_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict) or not isinstance(data.get("todos", []), list):
+            return []
+        todos = []
+        for item in data.get("todos", []):
+            if not isinstance(item, dict):
+                continue
+            text = item.get("text")
+            if not isinstance(text, str) or not text.strip():
+                continue
+            todos.append({"text": text, "done": item.get("done") is True})
+        return todos
+    except (json.JSONDecodeError, OSError):
+        return []
+
+
+def save_todos(todos):
+    """Persist to-do items to todos.json."""
+    _atomic_write(TODOS_FILE, json.dumps({"todos": todos}, ensure_ascii=False, indent=2))
+
+
 SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings.json")
 
 
@@ -257,20 +289,22 @@ def start_file(path, directory=None):
 
 
 def set_data_folder(folder):
-    """Point CONFIG_FILE/APPS_FILE at `folder`, creating the data files if
-    they don't exist there yet.
+    """Point the data-file paths at `folder`, creating missing data files.
 
     `folder` must already exist; callers guarantee this (the startup prompt
     and the Settings tab both use a directory picker, and the default is the
     app's own directory). A missing folder is never created silently.
     """
-    global CONFIG_FILE, APPS_FILE
+    global CONFIG_FILE, APPS_FILE, TODOS_FILE
     CONFIG_FILE = os.path.join(folder, "folders.json")
     APPS_FILE = os.path.join(folder, "apps.json")
+    TODOS_FILE = os.path.join(folder, "todos.json")
     if not os.path.exists(CONFIG_FILE):
         save_store({"categories": []})
     if not os.path.exists(APPS_FILE):
         save_apps([])
+    if not os.path.exists(TODOS_FILE):
+        save_todos([])
 
 
 # ---------------------------------------------------------------------------
@@ -1698,7 +1732,7 @@ class AppLauncherTab:
 class SettingsTab:
     """The Settings tab: choose where the data files are stored, and back them up.
 
-    apps.json and folders.json live in the data folder; both are created
+    apps.json, folders.json and todos.json live in the data folder; all are created
     automatically if they don't exist there. **Export data…** packs those files
     plus every icon the App Launcher uses into one dated .zip; **Import data…**
     restores such an archive. The archive format itself lives in `backup.py`.
@@ -1734,7 +1768,7 @@ class SettingsTab:
 
         ttk.Label(
             frame,
-            text="apps.json and folders.json are stored in this folder. "
+            text="apps.json, folders.json and todos.json are stored in this folder. "
                  "They're created automatically if they don't exist.",
             padding=(0, 8, 0, 0),
             justify="left",
@@ -2391,6 +2425,132 @@ class ToolsTab:
         top.update_idletasks()
 
 
+class ToDoTab:
+    """A persistent to-do list with pending items above a separate Done section."""
+
+    def __init__(self, parent):
+        self.parent = parent
+        self.todos = load_todos()
+        self._check_vars = []
+        self._build_ui()
+        self._refresh_list()
+
+    def _build_ui(self):
+        frame = ttk.Frame(self.parent, padding=10)
+        frame.pack(fill="both", expand=True)
+
+        input_row = ttk.Frame(frame)
+        input_row.pack(fill="x", pady=(0, 10))
+        ttk.Label(input_row, text="New item:").pack(side="left", padx=(0, 6))
+        self.input_var = tk.StringVar()
+        self.input_entry = ttk.Entry(input_row, textvariable=self.input_var, width=32)
+        self.input_entry.pack(side="left", fill="x", expand=True)
+        self.input_entry.bind("<Return>", self.add_item)
+        ttk.Button(input_row, text="Add", command=self.add_item).pack(
+            side="left", padx=(8, 0)
+        )
+
+        list_frame = ttk.Frame(frame)
+        list_frame.pack(fill="both", expand=True)
+        style = ttk.Style(self.parent)
+        background = style.lookup("TFrame", "background") or "#f0f0f0"
+        style.configure("Done.TLabel", foreground="#666666")
+
+        self.canvas = tk.Canvas(
+            list_frame, background=background, highlightthickness=0
+        )
+        self.scrollbar = ttk.Scrollbar(
+            list_frame, orient="vertical", command=self.canvas.yview
+        )
+        self.canvas.configure(yscrollcommand=self.scrollbar.set)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        self.scrollbar.pack(side="right", fill="y")
+
+        self.content = ttk.Frame(self.canvas)
+        self._canvas_window = self.canvas.create_window(
+            (0, 0), window=self.content, anchor="nw"
+        )
+        self.content.bind("<Configure>", self._on_content_configure)
+        self.canvas.bind("<Configure>", self._on_canvas_configure)
+
+        self.pending_section = ttk.LabelFrame(
+            self.content, text="Pending", padding=10
+        )
+        self.pending_section.pack(fill="x")
+        self.done_section = ttk.LabelFrame(self.content, text="Done", padding=10)
+        self.done_section.pack(fill="x", pady=(12, 0))
+
+    def _on_content_configure(self, event=None):
+        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+
+    def _on_canvas_configure(self, event):
+        self.canvas.itemconfigure(self._canvas_window, width=event.width)
+
+    def _refresh_list(self):
+        for section in (self.pending_section, self.done_section):
+            for child in section.winfo_children():
+                child.destroy()
+        self._check_vars = []
+
+        pending = [
+            (index, item) for index, item in enumerate(self.todos) if not item["done"]
+        ]
+        done = [
+            (index, item) for index, item in enumerate(self.todos) if item["done"]
+        ]
+        self.pending_section.configure(text=f"Pending ({len(pending)})")
+        self.done_section.configure(text=f"Done ({len(done)})")
+        self._populate_section(
+            self.pending_section, pending, empty="No pending items."
+        )
+        self._populate_section(
+            self.done_section, done, empty="No completed items."
+        )
+        self._on_content_configure()
+
+    def _populate_section(self, section, items, empty):
+        if not items:
+            ttk.Label(section, text=empty).pack(anchor="w")
+            return
+
+        for index, item in items:
+            row = ttk.Frame(section)
+            row.pack(fill="x", pady=(0, 4))
+            check_var = tk.BooleanVar(value=item["done"])
+            self._check_vars.append(check_var)
+            checkbox = ttk.Checkbutton(
+                row,
+                variable=check_var,
+                command=lambda index=index: self.toggle_item(index),
+            )
+            checkbox.pack(side="left")
+            label_style = "Done.TLabel" if item["done"] else "TLabel"
+            ttk.Label(
+                row, text=item["text"], wraplength=650, style=label_style
+            ).pack(side="left", fill="x", expand=True, padx=(6, 0))
+
+    def add_item(self, event=None):
+        text = self.input_var.get().strip()
+        if not text:
+            return
+        self.todos.append({"text": text, "done": False})
+        save_todos(self.todos)
+        self.input_var.set("")
+        self._refresh_list()
+        self.input_entry.focus_set()
+
+    def toggle_item(self, index):
+        if not 0 <= index < len(self.todos):
+            return
+        self.todos[index]["done"] = not self.todos[index]["done"]
+        save_todos(self.todos)
+        self._refresh_list()
+
+    def reload(self):
+        self.todos = load_todos()
+        self._refresh_list()
+
+
 class AboutTab:
     """The About tab: app name, version, and last updated date.
 
@@ -2435,6 +2595,10 @@ class MainApp:
         notebook.add(tools_tab, text="Tools")
         self.tools_tab = ToolsTab(tools_tab)
 
+        todo_tab = ttk.Frame(notebook)
+        notebook.add(todo_tab, text="To-do")
+        self.todo_tab = ToDoTab(todo_tab)
+
         settings_tab = ttk.Frame(notebook)
         notebook.add(settings_tab, text="Settings")
         SettingsTab(settings_tab, settings, self._reload_tabs)
@@ -2444,9 +2608,10 @@ class MainApp:
         AboutTab(about_tab)
 
     def _reload_tabs(self):
-        """Re-read both tabs' data after the data folder changes."""
+        """Re-read data tabs after the data folder changes or an import."""
         self.folder_app.reload()
         self.apps_tab.reload()
+        self.todo_tab.reload()
 
 
 def main():
