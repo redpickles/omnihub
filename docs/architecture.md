@@ -6,8 +6,8 @@ Companion to `ai_state.md`. Details too verbose for working memory but costly to
 
 - `load_settings()`/`save_settings()` ↔ `settings.json`, which **always lives next to `app.py`** (`SETTINGS_FILE` is derived from `os.path.abspath(__file__)`, so it follows the script, not the CWD).
 - Default when absent/corrupt: `{"data_folder": default_data_folder()}` = `<script dir>\data`.
-- `set_data_folder(folder)` sets the `CONFIG_FILE`/`APPS_FILE`/`TODOS_FILE` globals and creates `folders.json`/`apps.json`/`todos.json` there if missing — **never overwrites**, and **never creates the folder itself** (`OSError` if a caller passes a nonexistent path).
-- Loaders `load_store()`/`load_apps()`/`load_todos()` are tolerant: missing or malformed JSON → empty data, never a crash. `load_store()` also migrates the legacy flat `folders.json` into a single "Uncategorized" category.
+- `set_data_folder(folder)` sets the `CONFIG_FILE`/`APPS_FILE`/`TODOS_FILE`/`NOTES_FILE` globals and creates `folders.json`/`apps.json`/`todos.json`/`notes.json` there if missing — **never overwrites**, and **never creates the folder itself** (`OSError` if a caller passes a nonexistent path).
+- Loaders `load_store()`/`load_apps()`/`load_todos()`/`load_notes()` are tolerant: missing or malformed JSON → empty data, never a crash. `load_store()` also migrates the legacy flat `folders.json` into a single "Uncategorized" category.
 - All savers go through `_atomic_write()` (temp file + `os.replace`) so a crash can't leave half-written JSON.
 
 ## Schemas
@@ -39,6 +39,14 @@ Companion to `ai_state.md`. Details too verbose for working memory but costly to
 - Items retain insertion order in the file. `done` selects the displayed section; `pinned` is true only for JSON `true` and defaults to false for older files.
 - Pending rows show pinned items first, with relative insertion order preserved within pinned and unpinned groups. Done rows preserve insertion order.
 - Empty/whitespace-only input is ignored. Loading skips malformed or empty entries and treats only JSON `true` as done or pinned.
+
+`notes.json`:
+
+```json
+{"notes": [{"text": "A multiline note"}]}
+```
+
+- Notes retain insertion order and their full text, including newlines. Loading skips malformed or whitespace-only entries.
 
 ## Icon Engine
 
@@ -104,11 +112,17 @@ Tk's `PhotoImage` cannot display `.ico`, so the ICO container is parsed by hand:
 - A `tk.Canvas` with a `ttk.Scrollbar` holds both sections. Content `<Configure>` updates the canvas scroll region; canvas `<Configure>` sets the embedded frame width to the available list width.
 - Every row owns an initially unpacked 16×16 action `tk.Canvas`: a pin for Pending rows and a **×** for Done rows. Labels keep their natural width, and shared `<Enter>` bindings pack the icon with `side="left"` immediately after the text. `<Leave>` hides it only when the pointer is outside the row bounds, so moving between child widgets does not hide it prematurely. Pending pin clicks toggle `pinned`, save, and refresh; Done clicks ask for confirmation, then delete the original list index and save. Pinned Pending items are stable-sorted ahead of unpinned items without reordering the persisted list, and use the blue `Pinned.TLabel` style (`#1769aa`).
 
+## Notes internals
+
+- `NotesTab` loads `notes.json` and displays fixed-size white cards in a responsive `tk.Canvas` grid. Each card binds its frame and preview label to `open_note(index)`; previews collapse whitespace and truncate at 120 characters with an ellipsis, while the stored text remains unchanged.
+- `open_note()` switches to a disabled, scrollable `tk.Text` full view. The header packs Back on the left and 24×24 Edit/Trash canvases on the right. Edit opens `NoteEditorDialog` with the current text; Trash asks for confirmation before deleting. Add uses the same dialog with empty initial text.
+- `NoteEditorDialog` is a modal `tk.Toplevel` with a multiline `tk.Text`, Save/Cancel buttons, and `_safe_grab()`. It returns trimmed text or `None`; whitespace-only saves are rejected. Every mutation calls `save_notes()` and refreshes the appropriate view. `reload()` re-reads the file after data-folder changes or imports.
+
 ## Backup / Restore (`backup.py`)
 
 - **Why zip:** `zipfile` is stdlib (7z has no stdlib support; `.gz` alone holds one stream, so several files would mean tar.gz) and Windows Explorer opens `.zip` unaided. Compression is `ZIP_DEFLATED` (needs `zlib`, which the icon engine already requires).
 - **`backup.py` imports nothing from `app.py`** — the caller passes `data_folder`, `settings_file`, `apps`, `icon_resolver`, `app_name`, `version`. That avoids a circular import (`app.py` → `backup`) and lets the archive format be tested standalone. `APP_NAME`/`VERSION` therefore stay single-sourced in `app.py`; even the export filename prefix comes from `APP_NAME.lower() + "-backup"`.
-- **Archive layout:** `manifest.json` (format, app, app_version, `exported` timestamp, source `data_folder`, `data` names, `icons` mappings, `reference`), then `folders.json` / `apps.json` / `todos.json` at the root, `settings.json` (reference only — **never** restored, it names one machine's paths), and `icons/NNN-name.ico`. `FORMAT_VERSION = 1` gates newer-than-we-can-read archives.
+- **Archive layout:** `manifest.json` (format, app, app_version, `exported` timestamp, source `data_folder`, `data` names, `icons` mappings, `reference`), then `folders.json` / `apps.json` / `todos.json` / `notes.json` at the root, `settings.json` (reference only — **never** restored, it names one machine's paths), and `icons/NNN-name.ico`. `FORMAT_VERSION = 2` gates newer-than-we-can-read archives; older format-1 archives remain importable.
 - **Icons are collected, not assumed.** They live next to the app files, so `collect_icons(apps, resolve_icon_path)` walks the app list; a shared `favicon.ico` is stored once (deduped by `os.path.normcase`), and the `NNN-` index keeps arcnames unique across folders. Each manifest entry records `source` (the absolute `.ico` path) and `app` so an import can put it back.
 - **`resolve_icon_path(app_path)`** (module level, icon engine) is the *only* place the twin-then-`favicon.ico` rule is written; `AppLauncherTab._icon_for` and backups both use it, so they can't disagree.
 - **Restore is deliberately conservative:** data files go through a local atomic write (same idiom as `app.py`'s `_atomic_write`, duplicated on purpose to keep the module standalone); icons are written only when their folder already exists, skipped as `identical` when the bytes match, and never create directories. `import_zip` rejects manifest data names whose `basename != name` (zip-slip), and reports rather than crashes on junk manifest entries. `same_path()` (module level) compares the archive's recorded data folder against the current one, purely for the confirmation wording.

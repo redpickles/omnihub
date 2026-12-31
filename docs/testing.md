@@ -3,6 +3,15 @@
 Recipe for checking Tk widgets without opening a visible window, plus what the
 current checks cover. Stdlib only; run from the project root.
 
+## Covered in the current run (Notes tab)
+
+Isolated Tk and backup checks passed in throwaway data folders; `py_compile app.py backup.py` is clean. Real settings and live data were not used.
+
+- The notebook order is Folder Launcher / App Launcher / Tools / **Notes** / To-do / Settings / About.
+- Notes render as fixed-size card boxes in a responsive, scrollable grid. Previews normalize whitespace and truncate long text with an ellipsis; clicking a card opens the exact full text in a disabled, scrollable full-view `Text` widget.
+- Full view has Back, Edit and Trash canvas icons at the top right. The real multiline editor saves trimmed text, rejects whitespace-only input, and returns `None` on cancel.
+- Add, edit, cancel, confirmed deletion, invalid-index guards, reload, and persistence in `notes.json` pass. Export includes `notes.json`, and import restores it into another temporary data folder.
+
 ## Covered in the current run (To-do pinning)
 
 Functional Tk checks passed in a throwaway data folder; `py_compile app.py backup.py` is clean. Real `settings.json` and live app data were not used.
@@ -21,8 +30,8 @@ Functional Tk checks plus export/import checks passed in throwaway data folders;
 - Add button handler, Enter binding and whitespace-only guard; input clears after a successful add.
 - Invoking a real checkbox moves the item from Pending to Done; unchecking moves it back. Counts and checkbox values update correctly.
 - Changes persist in `todos.json`, and `reload()` restores them.
-- Whole-app notebook order is Folder Launcher / App Launcher / Tools / To-do / Settings / About.
-- Export includes `todos.json`, and import restores its contents into another temporary data folder. Real `settings.json` and live app data are not used by the checks.
+- Whole-app notebook order is Folder Launcher / App Launcher / Tools / Notes / To-do / Settings / About.
+- Export includes `todos.json` and `notes.json`, and import restores their contents into another temporary data folder. Real `settings.json` and live app data are not used by the checks.
 
 ## Covered in this run (icon engine: 24-bit DIB icons)
 

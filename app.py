@@ -14,8 +14,9 @@ Tabs:
     in the same folder if that exists, otherwise a generic folder icon. Double-click to
     launch the app.
   * Tools — small utility panels.
+  * Notes — multiline notes in a card grid, with full-view edit and delete actions.
   * To-do — pending and completed items, persisted to todos.json.
-  * Settings — choose the data folder where apps.json, folders.json and todos.json are
+  * Settings — choose the data folder where apps.json, folders.json, todos.json and notes.json are
     stored; all files are created automatically if they don't exist. Also
     exports everything (data plus app icons) to one dated .zip archive, and
     imports such an archive back.
@@ -33,7 +34,7 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.8.0.4"  # single source of truth — bump here, nowhere else
+VERSION = "0.9.0.0"  # single source of truth — bump here, nowhere else
 LAST_UPDATED = "2026-12-31"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
@@ -241,6 +242,36 @@ def save_todos(todos):
     _atomic_write(TODOS_FILE, json.dumps({"todos": todos}, ensure_ascii=False, indent=2))
 
 
+NOTES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "notes.json")
+
+
+def load_notes():
+    """Load notes from notes.json. Returns a list of {text}."""
+    if not os.path.exists(NOTES_FILE):
+        return []
+    try:
+        with open(NOTES_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+        if not isinstance(data, dict) or not isinstance(data.get("notes", []), list):
+            return []
+        notes = []
+        for item in data.get("notes", []):
+            if not isinstance(item, dict):
+                continue
+            text = item.get("text")
+            if not isinstance(text, str) or not text.strip():
+                continue
+            notes.append({"text": text})
+        return notes
+    except (json.JSONDecodeError, OSError):
+        return []
+
+
+def save_notes(notes):
+    """Persist notes to notes.json."""
+    _atomic_write(NOTES_FILE, json.dumps({"notes": notes}, ensure_ascii=False, indent=2))
+
+
 SETTINGS_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "settings.json")
 
 
@@ -301,16 +332,19 @@ def set_data_folder(folder):
     and the Settings tab both use a directory picker, and the default is the
     app's own directory). A missing folder is never created silently.
     """
-    global CONFIG_FILE, APPS_FILE, TODOS_FILE
+    global CONFIG_FILE, APPS_FILE, TODOS_FILE, NOTES_FILE
     CONFIG_FILE = os.path.join(folder, "folders.json")
     APPS_FILE = os.path.join(folder, "apps.json")
     TODOS_FILE = os.path.join(folder, "todos.json")
+    NOTES_FILE = os.path.join(folder, "notes.json")
     if not os.path.exists(CONFIG_FILE):
         save_store({"categories": []})
     if not os.path.exists(APPS_FILE):
         save_apps([])
     if not os.path.exists(TODOS_FILE):
         save_todos([])
+    if not os.path.exists(NOTES_FILE):
+        save_notes([])
 
 
 # ---------------------------------------------------------------------------
@@ -1738,7 +1772,7 @@ class AppLauncherTab:
 class SettingsTab:
     """The Settings tab: choose where the data files are stored, and back them up.
 
-    apps.json, folders.json and todos.json live in the data folder; all are created
+    apps.json, folders.json, todos.json and notes.json live in the data folder; all are created
     automatically if they don't exist there. **Export data…** packs those files
     plus every icon the App Launcher uses into one dated .zip; **Import data…**
     restores such an archive. The archive format itself lives in `backup.py`.
@@ -1774,7 +1808,7 @@ class SettingsTab:
 
         ttk.Label(
             frame,
-            text="apps.json, folders.json and todos.json are stored in this folder. "
+            text="apps.json, folders.json, todos.json and notes.json are stored in this folder. "
                  "They're created automatically if they don't exist.",
             padding=(0, 8, 0, 0),
             justify="left",
@@ -2661,6 +2695,278 @@ class ToDoTab:
         self._refresh_list()
 
 
+class NoteEditorDialog(tk.Toplevel):
+    """Ask for multiline note text; return None when the dialog is cancelled."""
+
+    def __init__(self, parent, title, initial_text=""):
+        super().__init__(parent)
+        self.title(title)
+        self.geometry("520x360")
+        self.transient(parent.winfo_toplevel())
+        self.result = None
+
+        self.text = tk.Text(
+            self, wrap="word", font=("Segoe UI", 11), undo=False
+        )
+        scrollbar = ttk.Scrollbar(self, orient="vertical", command=self.text.yview)
+        self.text.configure(yscrollcommand=scrollbar.set)
+        self.text.pack(
+            side="left", fill="both", expand=True, padx=(12, 0), pady=(12, 0)
+        )
+        scrollbar.pack(side="right", fill="y", padx=(0, 12), pady=(12, 0))
+        self.text.insert("1.0", initial_text or "")
+
+        buttons = ttk.Frame(self, padding=(12, 8))
+        buttons.pack(fill="x")
+        ttk.Button(buttons, text="Save", command=self._save).pack(
+            side="right", padx=(6, 0)
+        )
+        ttk.Button(buttons, text="Cancel", command=self.destroy).pack(side="right")
+
+        _safe_grab(self)
+        self.text.focus_set()
+
+    def _save(self):
+        text = self.text.get("1.0", "end-1c").strip()
+        if not text:
+            messagebox.showwarning(APP_NAME, "Note text cannot be empty.", parent=self)
+            return
+        self.result = text
+        self.destroy()
+
+    def wait_for_result(self):
+        self.wait_window()
+        return self.result
+
+
+class NotesTab:
+    """A persistent grid of note cards with a full-text detail view."""
+
+    CARD_W = 180
+    CARD_H = 110
+    PREVIEW_CHARS = 120
+    CARD_BG = "#ffffff"
+
+    def __init__(self, parent):
+        self.parent = parent
+        self.notes = load_notes()
+        self._selected_index = None
+        self.cards = []
+        self._build_ui()
+        self._refresh_grid()
+
+    def _build_ui(self):
+        frame = ttk.Frame(self.parent, padding=8)
+        frame.pack(fill="both", expand=True)
+
+        toolbar = ttk.Frame(frame)
+        toolbar.pack(fill="x", pady=(0, 8))
+        ttk.Button(toolbar, text="Add note…", command=self.add_note).pack(side="left")
+        self.count_label = ttk.Label(toolbar, text="")
+        self.count_label.pack(side="right")
+
+        self.grid_view = ttk.Frame(frame)
+        self.grid_view.pack(fill="both", expand=True)
+        list_frame = ttk.Frame(self.grid_view)
+        list_frame.pack(fill="both", expand=True)
+        self.canvas = tk.Canvas(list_frame, highlightthickness=0)
+        scrollbar = ttk.Scrollbar(
+            list_frame, orient="vertical", command=self.canvas.yview
+        )
+        self.canvas.configure(yscrollcommand=scrollbar.set)
+        self.canvas.pack(side="left", fill="both", expand=True)
+        scrollbar.pack(side="right", fill="y")
+
+        self.inner = tk.Frame(self.canvas)
+        self._canvas_window = self.canvas.create_window(
+            (0, 0), window=self.inner, anchor="nw"
+        )
+        self.inner.bind("<Configure>", self._on_inner_configure)
+        self.canvas.bind("<Configure>", self._relayout)
+
+        self.full_view = ttk.Frame(frame)
+        self.full_view.pack(fill="both", expand=True)
+        self.full_view.pack_forget()
+        header = ttk.Frame(self.full_view)
+        header.pack(fill="x", pady=(0, 8))
+        ttk.Button(
+            header, text="← Back to notes", command=self.show_grid
+        ).pack(side="left")
+        actions = ttk.Frame(header)
+        actions.pack(side="right")
+        self.edit_icon = self._make_action_icon(
+            actions, "edit", lambda: self.edit_note(self._selected_index)
+        )
+        self.edit_icon.pack(side="left")
+        self.trash_icon = self._make_action_icon(
+            actions, "trash", lambda: self.delete_note(self._selected_index)
+        )
+        self.trash_icon.pack(side="left", padx=(6, 0))
+
+        body = ttk.Frame(self.full_view)
+        body.pack(fill="both", expand=True)
+        self.full_text = tk.Text(
+            body,
+            wrap="word",
+            state="disabled",
+            font=("Segoe UI", 11),
+            background=self.CARD_BG,
+            relief="flat",
+            highlightthickness=0,
+        )
+        full_scrollbar = ttk.Scrollbar(
+            body, orient="vertical", command=self.full_text.yview
+        )
+        self.full_text.configure(yscrollcommand=full_scrollbar.set)
+        self.full_text.pack(side="left", fill="both", expand=True)
+        full_scrollbar.pack(side="right", fill="y")
+
+    def _on_inner_configure(self, event=None):
+        self.canvas.configure(scrollregion=self.canvas.bbox("all"))
+
+    def _relayout(self, event=None):
+        """Reflow cards as the available canvas width changes."""
+        cols = max(1, self.canvas.winfo_width() // (self.CARD_W + 10))
+        for i, card in enumerate(self.cards):
+            card.grid(row=i // cols, column=i % cols, padx=5, pady=5)
+        self.inner.configure(width=cols * (self.CARD_W + 10))
+
+    @staticmethod
+    def _preview(text):
+        """Return a single-line, ellipsized preview for a card."""
+        preview = " ".join(text.split())
+        if len(preview) > NotesTab.PREVIEW_CHARS:
+            return preview[: NotesTab.PREVIEW_CHARS - 1] + "…"
+        return preview
+
+    def _refresh_grid(self):
+        for child in self.inner.winfo_children():
+            child.destroy()
+        self.cards = []
+        if not self.notes:
+            hint = tk.Label(
+                self.inner,
+                text="No notes yet — click 'Add note…' to get started.",
+                padx=16,
+                pady=16,
+            )
+            hint.grid(row=0, column=0)
+        else:
+            for index, note in enumerate(self.notes):
+                card = tk.Frame(
+                    self.inner,
+                    width=self.CARD_W,
+                    height=self.CARD_H,
+                    background=self.CARD_BG,
+                    relief="solid",
+                    borderwidth=1,
+                )
+                card.grid_propagate(False)
+                preview = tk.Label(
+                    card,
+                    text=self._preview(note["text"]),
+                    background=self.CARD_BG,
+                    foreground="#222222",
+                    font=("Segoe UI", 10),
+                    justify="left",
+                    anchor="nw",
+                    wraplength=self.CARD_W - 20,
+                )
+                preview.pack(fill="both", expand=True, padx=10, pady=10)
+                for widget in (card, preview):
+                    widget.bind(
+                        "<Button-1>",
+                        lambda event, index=index: self.open_note(index),
+                    )
+                self.cards.append(card)
+        self._relayout()
+        self.count_label.configure(text=f"{len(self.notes)} note(s)")
+
+    def _set_full_text(self, text):
+        self.full_text.configure(state="normal")
+        self.full_text.delete("1.0", "end")
+        self.full_text.insert("1.0", text)
+        self.full_text.configure(state="disabled")
+        self.full_text.see("1.0")
+
+    def open_note(self, index):
+        if not 0 <= index < len(self.notes):
+            return
+        self._selected_index = index
+        self._set_full_text(self.notes[index]["text"])
+        self.grid_view.pack_forget()
+        self.full_view.pack(fill="both", expand=True)
+
+    def show_grid(self):
+        self.full_view.pack_forget()
+        self.grid_view.pack(fill="both", expand=True)
+        self._selected_index = None
+        self._refresh_grid()
+
+    def _make_action_icon(self, parent, kind, command):
+        background = (
+            ttk.Style(self.parent).lookup("TFrame", "background") or "#f0f0f0"
+        )
+        icon = tk.Canvas(
+            parent,
+            width=24,
+            height=24,
+            background=background,
+            highlightthickness=0,
+            cursor="hand2",
+        )
+        if kind == "edit":
+            # A simple diagonal pencil.
+            icon.create_line(5, 19, 18, 6, fill="#555555", width=3)
+            icon.create_line(4, 20, 7, 17, fill="#555555", width=2)
+            icon.create_line(16, 4, 21, 9, fill="#555555", width=2)
+        else:
+            # A trash can with a lid and two vertical slats.
+            icon.create_rectangle(6, 7, 18, 21, outline="#a33", width=2)
+            icon.create_line(4, 5, 20, 5, fill="#a33", width=2)
+            icon.create_line(9, 2, 15, 2, fill="#a33", width=2)
+            icon.create_line(9, 10, 9, 18, fill="#a33", width=1)
+            icon.create_line(15, 10, 15, 18, fill="#a33", width=1)
+        icon.bind("<Button-1>", lambda event, command=command: command())
+        return icon
+
+    def add_note(self):
+        text = NoteEditorDialog(self.parent, "New note").wait_for_result()
+        if text is None:
+            return
+        self.notes.append({"text": text})
+        save_notes(self.notes)
+        self.show_grid()
+
+    def edit_note(self, index):
+        if not 0 <= index < len(self.notes):
+            return
+        text = NoteEditorDialog(
+            self.parent, "Edit note", self.notes[index]["text"]
+        ).wait_for_result()
+        if text is None:
+            return
+        self.notes[index]["text"] = text
+        save_notes(self.notes)
+        self._refresh_grid()
+        self.open_note(index)
+
+    def delete_note(self, index):
+        if not 0 <= index < len(self.notes):
+            return
+        if not messagebox.askyesno(
+            APP_NAME, "Delete this note?", parent=self.parent
+        ):
+            return
+        del self.notes[index]
+        save_notes(self.notes)
+        self.show_grid()
+
+    def reload(self):
+        self.notes = load_notes()
+        self.show_grid()
+
+
 class AboutTab:
     """The About tab: app name, version, and last updated date.
 
@@ -2705,6 +3011,10 @@ class MainApp:
         notebook.add(tools_tab, text="Tools")
         self.tools_tab = ToolsTab(tools_tab)
 
+        notes_tab = ttk.Frame(notebook)
+        notebook.add(notes_tab, text="Notes")
+        self.notes_tab = NotesTab(notes_tab)
+
         todo_tab = ttk.Frame(notebook)
         notebook.add(todo_tab, text="To-do")
         self.todo_tab = ToDoTab(todo_tab)
@@ -2721,6 +3031,7 @@ class MainApp:
         """Re-read data tabs after the data folder changes or an import."""
         self.folder_app.reload()
         self.apps_tab.reload()
+        self.notes_tab.reload()
         self.todo_tab.reload()
 
 

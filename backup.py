@@ -11,6 +11,7 @@ Archive layout:
     folders.json       data files, stored at the archive root by basename
     apps.json
     todos.json
+    notes.json
     settings.json      copied for reference only — never restored, it names one machine's paths
     icons/NNN-name.ico every icon the App Launcher uses
 
@@ -29,8 +30,8 @@ import zipfile
 from datetime import datetime
 
 MANIFEST_NAME = "manifest.json"
-FORMAT_VERSION = 1  # bump when the archive layout changes
-DATA_FILENAMES = ("folders.json", "apps.json", "todos.json")  # restorable files in the data folder
+FORMAT_VERSION = 2  # bump when the archive layout changes
+DATA_FILENAMES = ("folders.json", "apps.json", "todos.json", "notes.json")  # restorable files in the data folder
 SETTINGS_FILENAME = "settings.json"  # archived for reference, never restored
 ICON_DIR = "icons"
 COMPRESSED = ".zip"
