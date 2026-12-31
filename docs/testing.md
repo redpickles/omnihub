@@ -22,7 +22,7 @@ current checks cover. Stdlib only; run from the project root.
 
 ## Covered in the current run (Full-note font)
 
-- The full-note `Text` widget is configured and resolves to **Segoe UI 10 pt, normal weight** in a temporary Tk instance. The note editor dialog remains unchanged.
+- The full-note `Text` widget and note editor both resolve to **Segoe UI 10 pt, normal weight** in a temporary Tk instance. The editor dialog remains 520×360.
 
 ## Covered in the current run (Notes pinned-first ordering)
 
