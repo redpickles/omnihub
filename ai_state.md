@@ -1,6 +1,6 @@
 # AI Project State
 
-Last updated: 2026-12-31 · **v0.9.0.11** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
+Last updated: 2026-12-31 · **v0.9.0.14** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
 Deep detail: `docs/architecture.md`; testing recipe and coverage: `docs/testing.md`.
 
 ## Project Overview
@@ -10,7 +10,7 @@ One Tk window, seven tabs, all persisting to JSON in a configurable data folder:
 - **Folder Launcher** — categorized folders opened in Explorer; context menu copies paths and manages entries/categories.
 - **App Launcher** — app shortcuts (`.exe`/`.bat`/`.cmd`/`.lnk`/`.html`) in an Android-style icon grid; embedded `.exe` icons, same-name `.ico` twins or shared `favicon.ico`; double-click launches, drag reorders.
 - **Tools** — stacked **KB → Bytes**, **Mini Simple Spreadsheet**, and **Slash Reverser** panels.
-- **Notes** — directly after Tools; multiline notes appear as consistent preview cards, four per row in a scrollable grid, with pinned notes first. Cards narrow uniformly to fit beside the scrollbar. Click a card for full text; full view has smaller pin, pen/edit, and red ×/delete icons and Segoe UI 10 pt text; the note editor uses the same 10 pt font. Right-aligned gray 9 pt labels on the same line below the text box show Date added and Last updated. New notes store both timestamps; text edits update Last updated. Pinning persists and gives the card/full view a #1769aa blue border. Add/edit use a multiline dialog, and delete asks for confirmation.
+- **Notes** — directly after Tools; multiline notes appear as consistent preview cards, four per row in a scrollable grid, with pinned notes first. Cards narrow uniformly to fit beside the scrollbar. Click a card for full text; full view has smaller pin, pen/edit, and red ×/delete icons and Segoe UI 10 pt text; the note editor uses the same 10 pt font. Both note text boxes have 5 px internal padding between the border and text. Right-aligned gray 9 pt labels on the same line below the text box show Date added and Last updated. New notes store both timestamps; text edits update Last updated. Pinning persists and gives the card/full view a #1769aa blue border. Add/edit use a multiline dialog, and delete asks for confirmation.
 - **To-do** — input/Add or Enter adds items. Checkboxes move items between **Pending** and **Done**. Hovering Pending rows reveals **pin/unpin**; pinned items appear first in blue text. Hovering Done rows reveals **×** with confirmed deletion.
 - **Settings** — choose the data folder; **Export data…** / **Import data…** move data and app icons through one dated `.zip`.
 - **About** — app name/version and last updated date from `VERSION` / `LAST_UPDATED`.
@@ -59,10 +59,9 @@ Detail in `docs/architecture.md`:
 
 ## Latest Session Delta
 
-This session makes the note editor match the full-view font (v0.9.0.11).
+This session adds internal padding inside both note text boxes (v0.9.0.14).
 
-- `NOTE_TEXT_FONT_SIZE = 10` is shared by `NoteEditorDialog` and the full-note `Text` widget; both resolve to **Segoe UI 10 pt**, and the editor remains 520×360.
-- Temporary-folder Tk checks verified font equality and existing timestamp, grid, pinning, and ordering behavior. Real settings and live data were not used.
+- `NOTE_BOX_PADDING = 5` is applied as `padx`/`pady` on both text widgets, creating white space between the border and text. Temporary-folder Tk checks verified both settings, the 520×360 editor geometry, and existing font, timestamp, grid, pinning, and ordering behavior. Real settings and live data were not used.
 
 ## Immediate Next Actions
 

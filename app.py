@@ -35,10 +35,11 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.9.0.11"  # single source of truth — bump here, nowhere else
+VERSION = "0.9.0.14"  # single source of truth — bump here, nowhere else
 LAST_UPDATED = "2026-12-31"  # date of the latest feature release (YYYY-MM-DD)
 PIN_COLOR = "#1769aa"
 NOTE_TEXT_FONT_SIZE = 10
+NOTE_BOX_PADDING = 5
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
 
@@ -2756,7 +2757,12 @@ class NoteEditorDialog(tk.Toplevel):
         editor = ttk.Frame(self)
         editor.pack(fill="both", expand=True, pady=(12, 0))
         self.text = tk.Text(
-            editor, wrap="word", font=("Segoe UI", NOTE_TEXT_FONT_SIZE), undo=False
+            editor,
+            wrap="word",
+            font=("Segoe UI", NOTE_TEXT_FONT_SIZE),
+            padx=NOTE_BOX_PADDING,
+            pady=NOTE_BOX_PADDING,
+            undo=False,
         )
         scrollbar = ttk.Scrollbar(editor, orient="vertical", command=self.text.yview)
         self.text.configure(yscrollcommand=scrollbar.set)
@@ -2873,6 +2879,8 @@ class NotesTab:
             wrap="word",
             state="disabled",
             font=("Segoe UI", NOTE_TEXT_FONT_SIZE),
+            padx=NOTE_BOX_PADDING,
+            pady=NOTE_BOX_PADDING,
             background=self.CARD_BG,
             relief="flat",
             highlightthickness=0,
