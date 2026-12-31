@@ -8,7 +8,7 @@ current checks cover. Stdlib only; run from the project root.
 Functional Tk checks passed in a throwaway data folder; `py_compile app.py backup.py` is clean. Real `settings.json` and live app data were not used.
 
 - Legacy items without `pinned` load as unpinned; pinning and unpinning persist to `todos.json` and survive `reload()`.
-- Pinned Pending rows appear before unpinned rows, with stable relative order within each group. Multiple pins, invalid indexes, and Done-item pin guards behave correctly.
+- Pinned Pending rows appear before unpinned rows, with stable relative order within each group. Multiple pins, invalid indexes, and Done-item pin guards behave correctly. Pinned Pending labels use `Pinned.TLabel` with foreground `#1769aa`; unpinned Pending and Done labels retain their existing styles.
 - Pending rows have an initially unpacked 16×16 pin canvas. The shared hover logic packs it immediately after the natural-width label, keeps it visible while the pointer remains in the row, and unpacks it after leaving.
 - A synthesized click on the mapped pin icon invokes the correct original item index. Completing a pinned item preserves its pin state when it returns to Pending.
 - Existing Done deletion, confirmation, persistence, and new-item behavior still pass regression checks.

@@ -1,6 +1,6 @@
 # AI Project State
 
-Last updated: 2026-12-31 · **v0.8.0.3** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
+Last updated: 2026-12-31 · **v0.8.0.4** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
 Deep detail: `docs/architecture.md`; testing recipe and coverage: `docs/testing.md`.
 
 ## Project Overview
@@ -10,7 +10,7 @@ One Tk window, six tabs, all persisting to JSON in a configurable data folder:
 - **Folder Launcher** — categorized folders opened in Explorer; context menu copies paths and manages entries/categories.
 - **App Launcher** — app shortcuts (`.exe`/`.bat`/`.cmd`/`.lnk`/`.html`) in an Android-style icon grid; embedded `.exe` icons, same-name `.ico` twins or shared `favicon.ico`; double-click launches, drag reorders.
 - **Tools** — stacked **KB → Bytes**, **Mini Simple Spreadsheet**, and **Slash Reverser** panels.
-- **To-do** — directly after Tools; input/Add or Enter adds items. Checkboxes move items between scrollable **Pending** and **Done** panels. Hovering Pending rows reveals **pin/unpin**; pinned items appear first. Hovering Done rows reveals **×** with confirmed permanent deletion. Changes persist automatically.
+- **To-do** — directly after Tools; input/Add or Enter adds items. Checkboxes move items between scrollable **Pending** and **Done** panels. Hovering Pending rows reveals **pin/unpin**; pinned items appear first in blue text. Hovering Done rows reveals **×** with confirmed permanent deletion. Changes persist automatically.
 - **Settings** — choose the data folder; **Export data…** / **Import data…** move data and app icons through one dated `.zip`.
 - **About** — app name/version and last updated date from `VERSION` / `LAST_UPDATED`.
 
@@ -57,9 +57,9 @@ Detail in `docs/architecture.md`:
 
 ## Latest Session Delta
 
-HEAD is **Add compact hover deletion for Done items** (v0.8.0.2); the working tree adds persistent Pending-item pinning (v0.8.0.3, uncommitted).
+HEAD is **Add persistent to-do pinning** (v0.8.0.3); the working tree adds blue text for pinned Pending items (v0.8.0.4, uncommitted).
 
-- **To-do pinning** — `pinned` persists per item and defaults false in older files. Pending rows stable-sort pinned items first; hover shows a 16×16 pin canvas beside the label, and clicking toggles pin/unpin. Done deletion shares the hover logic. Isolated Tk checks passed for compatibility, ordering, hover, synthesized clicks, persistence/reload, guards, completion, deletion, and adding items; compilation is clean. The previous instance closed gracefully and `omnihub.bat` relaunched. Version 0.8.0.2 → 0.8.0.3.
+- **To-do pinning** — `pinned` persists per item and defaults false in older files. Pending rows stable-sort pinned items first; hover shows a pin canvas and clicking toggles pin/unpin. Done deletion shares the hover logic. Pinned Pending labels now use blue `Pinned.TLabel` (`#1769aa`), while unpinned and Done labels retain their styles. Isolated Tk checks cover compatibility, ordering, hover, clicks, persistence, guards, styles, deletion, and adding items; compilation is clean. The previous instance closed gracefully and `omnihub.bat` relaunched; the new window is running. Version 0.8.0.3 → 0.8.0.4.
 
 ## Immediate Next Actions
 

@@ -33,7 +33,7 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.8.0.3"  # single source of truth — bump here, nowhere else
+VERSION = "0.8.0.4"  # single source of truth — bump here, nowhere else
 LAST_UPDATED = "2026-12-31"  # date of the latest feature release (YYYY-MM-DD)
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
@@ -2461,6 +2461,7 @@ class ToDoTab:
         style = ttk.Style(self.parent)
         background = style.lookup("TFrame", "background") or "#f0f0f0"
         style.configure("Done.TLabel", foreground="#666666")
+        style.configure("Pinned.TLabel", foreground="#1769aa")
 
         self.canvas = tk.Canvas(
             list_frame, background=background, highlightthickness=0
@@ -2533,7 +2534,12 @@ class ToDoTab:
                 command=lambda index=index: self.toggle_item(index),
             )
             checkbox.pack(side="left")
-            label_style = "Done.TLabel" if item["done"] else "TLabel"
+            if item["done"]:
+                label_style = "Done.TLabel"
+            elif item.get("pinned", False):
+                label_style = "Pinned.TLabel"
+            else:
+                label_style = "TLabel"
             label = ttk.Label(
                 row, text=item["text"], wraplength=650, style=label_style
             )
