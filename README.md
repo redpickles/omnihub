@@ -1,4 +1,4 @@
-# Version 0.9.0.8
+# Version 0.9.0.10
 
 # OmniHub
 
@@ -63,6 +63,7 @@ Keep multiline notes in a scrollable card grid.
 - **Add note…** opens a centered multiline editor with a full-width text area and Save/Cancel along the bottom; saving creates a new note, while cancel leaves the list unchanged.
 - Each card shows a whitespace-normalized, truncated preview. Cards have a consistent size and are arranged **four per row**, narrowing uniformly when needed to fit the available canvas width beside the scrollbar. Pinned notes appear first, with relative order preserved within pinned and unpinned groups. Click a card to expand it into a full-text view.
 - Full view has **Back to notes** and smaller **pin**, **pen/edit**, and **red ×/delete** icons at the top right. Full-note text uses **Segoe UI 10 pt**. The pin icon matches To-do and toggles the note's pinned state. Pinned note cards and the full note view have a **#1769aa blue border**, matching pinned To-do text. The delete icon also matches To-do; editing reuses the same editor layout, and deleting asks for confirmation.
+- Below the full-text box, right-aligned gray **Segoe UI 9 pt** labels show **Date added** and **Last updated** on the same line. New notes record both timestamps; editing the text updates **Last updated**. Legacy notes without timestamps use the notes file's modification time as a fallback until the next save.
 - Notes are saved automatically in `notes.json` in the configured data folder and are included in backups.
 
 ### To-do

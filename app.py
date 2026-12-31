@@ -29,12 +29,13 @@ import os
 import struct
 import tkinter as tk
 import zlib
+from datetime import datetime
 from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.9.0.8"  # single source of truth — bump here, nowhere else
+VERSION = "0.9.0.10"  # single source of truth — bump here, nowhere else
 LAST_UPDATED = "2026-12-31"  # date of the latest feature release (YYYY-MM-DD)
 PIN_COLOR = "#1769aa"
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
@@ -244,10 +245,26 @@ def save_todos(todos):
 
 
 NOTES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "notes.json")
+NOTE_TIMESTAMP_FORMAT = "%Y-%m-%d %H:%M:%S"
+
+
+def _note_timestamp():
+    """Return the current local timestamp for a note."""
+    return datetime.now().strftime(NOTE_TIMESTAMP_FORMAT)
+
+
+def _legacy_note_timestamp():
+    """Use the notes file's modification time for notes without timestamps."""
+    try:
+        return datetime.fromtimestamp(os.path.getmtime(NOTES_FILE)).strftime(
+            NOTE_TIMESTAMP_FORMAT
+        )
+    except OSError:
+        return _note_timestamp()
 
 
 def load_notes():
-    """Load notes from notes.json. Returns a list of {text, pinned}."""
+    """Load notes from notes.json, including persistent timestamps."""
     if not os.path.exists(NOTES_FILE):
         return []
     try:
@@ -255,6 +272,7 @@ def load_notes():
             data = json.load(f)
         if not isinstance(data, dict) or not isinstance(data.get("notes", []), list):
             return []
+        legacy_timestamp = _legacy_note_timestamp()
         notes = []
         for item in data.get("notes", []):
             if not isinstance(item, dict):
@@ -262,7 +280,20 @@ def load_notes():
             text = item.get("text")
             if not isinstance(text, str) or not text.strip():
                 continue
-            notes.append({"text": text, "pinned": item.get("pinned") is True})
+            date_added = item.get("date_added")
+            if not isinstance(date_added, str) or not date_added.strip():
+                date_added = legacy_timestamp
+            last_updated = item.get("last_updated")
+            if not isinstance(last_updated, str) or not last_updated.strip():
+                last_updated = date_added
+            notes.append(
+                {
+                    "text": text,
+                    "pinned": item.get("pinned") is True,
+                    "date_added": date_added,
+                    "last_updated": last_updated,
+                }
+            )
         return notes
     except (json.JSONDecodeError, OSError):
         return []
@@ -2821,8 +2852,23 @@ class NotesTab:
 
         body = ttk.Frame(self.full_view)
         body.pack(fill="both", expand=True)
+        metadata = ttk.Frame(body)
+        metadata.pack(side="bottom", fill="x", pady=(8, 0))
+        metadata.columnconfigure(0, weight=1)
+        metadata.columnconfigure(1, weight=0)
+        self.date_added_label = tk.Label(
+            metadata, foreground="#666666", font=("Segoe UI", 9), anchor="e"
+        )
+        self.date_added_label.grid(row=0, column=0, sticky="e")
+        self.last_updated_label = tk.Label(
+            metadata, foreground="#666666", font=("Segoe UI", 9), anchor="e"
+        )
+        self.last_updated_label.grid(row=0, column=1, sticky="e", padx=(12, 0))
+
+        text_area = ttk.Frame(body)
+        text_area.pack(fill="both", expand=True)
         self.full_text = tk.Text(
-            body,
+            text_area,
             wrap="word",
             state="disabled",
             font=("Segoe UI", 10),
@@ -2833,7 +2879,7 @@ class NotesTab:
             highlightcolor=PIN_COLOR,
         )
         full_scrollbar = ttk.Scrollbar(
-            body, orient="vertical", command=self.full_text.yview
+            text_area, orient="vertical", command=self.full_text.yview
         )
         self.full_text.configure(yscrollcommand=full_scrollbar.set)
         self.full_text.pack(side="left", fill="both", expand=True)
@@ -2942,7 +2988,14 @@ class NotesTab:
         self._selected_index = index
         self._refresh_pin_icon()
         self._update_full_border(self.notes[index].get("pinned", False))
-        self._set_full_text(self.notes[index]["text"])
+        note = self.notes[index]
+        self._set_full_text(note["text"])
+        self.date_added_label.configure(
+            text=f"Date added: {note.get('date_added') or 'Not recorded'}"
+        )
+        self.last_updated_label.configure(
+            text=f"Last updated: {note.get('last_updated') or 'Not recorded'}"
+        )
         self.grid_view.pack_forget()
         self.full_view.pack(fill="both", expand=True)
 
@@ -2997,7 +3050,15 @@ class NotesTab:
         text = NoteEditorDialog(self.parent, "New note").wait_for_result()
         if text is None:
             return
-        self.notes.append({"text": text, "pinned": False})
+        timestamp = _note_timestamp()
+        self.notes.append(
+            {
+                "text": text,
+                "pinned": False,
+                "date_added": timestamp,
+                "last_updated": timestamp,
+            }
+        )
         save_notes(self.notes)
         self.show_grid()
 
@@ -3009,7 +3070,11 @@ class NotesTab:
         ).wait_for_result()
         if text is None:
             return
+        timestamp = _note_timestamp()
         self.notes[index]["text"] = text
+        self.notes[index]["last_updated"] = timestamp
+        if not self.notes[index].get("date_added"):
+            self.notes[index]["date_added"] = timestamp
         save_notes(self.notes)
         self._refresh_grid()
         self.open_note(index)

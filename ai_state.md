@@ -1,6 +1,6 @@
 # AI Project State
 
-Last updated: 2026-12-31 · **v0.9.0.8** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
+Last updated: 2026-12-31 · **v0.9.0.10** · single-window Tk desktop app · project root `D:\Han\Apps\Utils\omnihub`.
 Deep detail: `docs/architecture.md`; testing recipe and coverage: `docs/testing.md`.
 
 ## Project Overview
@@ -10,7 +10,7 @@ One Tk window, seven tabs, all persisting to JSON in a configurable data folder:
 - **Folder Launcher** — categorized folders opened in Explorer; context menu copies paths and manages entries/categories.
 - **App Launcher** — app shortcuts (`.exe`/`.bat`/`.cmd`/`.lnk`/`.html`) in an Android-style icon grid; embedded `.exe` icons, same-name `.ico` twins or shared `favicon.ico`; double-click launches, drag reorders.
 - **Tools** — stacked **KB → Bytes**, **Mini Simple Spreadsheet**, and **Slash Reverser** panels.
-- **Notes** — directly after Tools; multiline notes appear as consistent preview cards, four per row in a scrollable grid, with pinned notes first. Cards narrow uniformly to fit beside the scrollbar. Click a card for full text; full view has smaller pin, pen/edit, and red ×/delete icons and Segoe UI 10 pt text. Pinning persists and gives the card/full view a #1769aa blue border. Add/edit use a multiline dialog, and delete asks for confirmation.
+- **Notes** — directly after Tools; multiline notes appear as consistent preview cards, four per row in a scrollable grid, with pinned notes first. Cards narrow uniformly to fit beside the scrollbar. Click a card for full text; full view has smaller pin, pen/edit, and red ×/delete icons and Segoe UI 10 pt text. Right-aligned gray 9 pt labels on the same line below the text box show Date added and Last updated. New notes store both timestamps; text edits update Last updated. Pinning persists and gives the card/full view a #1769aa blue border. Add/edit use a multiline dialog, and delete asks for confirmation.
 - **To-do** — input/Add or Enter adds items. Checkboxes move items between **Pending** and **Done**. Hovering Pending rows reveals **pin/unpin**; pinned items appear first in blue text. Hovering Done rows reveals **×** with confirmed deletion.
 - **Settings** — choose the data folder; **Export data…** / **Import data…** move data and app icons through one dated `.zip`.
 - **About** — app name/version and last updated date from `VERSION` / `LAST_UPDATED`.
@@ -35,7 +35,7 @@ Detail in `docs/architecture.md`:
 4. **Folder Launcher** — `ttk.Treeview`; actions route through `_locate(item_id)`; `_populate_menu` rebuilds each row's menu.
 5. **App Launcher** — scrollable `tk.Canvas` grid; click selects, drag reorders, double-click launches; `PhotoImage`s cached in `self._images` and cleared on reload.
 6. **Tools** — panels in `self.panels`; `_tool_row` places spreadsheet/reverser; copy buttons share `_make_copy_button` / `_copy_value` / `_draw_copy_icon` / `_bind_tooltip`.
-7. **Notes** — `NotesTab` loads `notes.json`, renders uniform cards in four columns with a stable pinned-first display order and truncated previews, sizes the shared card width to fit beside the scrollbar, opens a disabled full-text view, and supports add/edit/delete/pin through `NoteEditorDialog` and shared icon helpers.
+7. **Notes** — `NotesTab` loads `notes.json`, renders uniform cards in four columns with a stable pinned-first display order and truncated previews, sizes the shared card width to fit beside the scrollbar, opens a disabled full-text view with right-aligned timestamp labels, and supports add/edit/delete/pin through `NoteEditorDialog` and shared icon helpers. `date_added`/`last_updated` persist in each note; legacy missing values use the file modification time as a fallback.
 8. **To-do** — `ToDoTab` filters items into Pending/Done, stable-sorts pinned Pending items first, saves every mutation to `todos.json`, and uses canvas plus scrollbar.
 9. **Settings** — **Browse…** → `set_data_folder()` → `on_change()`; export/import pass the whole archive to `backup.py`.
 10. **About** — two centered labels rendered from `VERSION` / `LAST_UPDATED`.
@@ -59,10 +59,10 @@ Detail in `docs/architecture.md`:
 
 ## Latest Session Delta
 
-This session fixes the rightmost note card being cropped by the scrollbar (v0.9.0.8).
+This session adds note timestamps in the full view (v0.9.0.10).
 
-- `_relayout()` now computes one shared card width that fits four columns inside the available canvas width and updates preview wrapping. At 800×520 the cards are 177×110 and fit; at 600×520 they are 127×110 and still fit.
-- Full-note text remains Segoe UI 10 pt, and pinned-first ordering, original-index actions, persistence, and row wrapping passed temporary-folder Tk checks. Real settings and live data were not used.
+- New notes store `date_added` and `last_updated`; editing text updates `last_updated` while preserving `date_added`. Legacy missing values use the notes file's modification time as a fallback until the next save.
+- The full view has right-aligned gray **Segoe UI 9 pt** **Date added** and **Last updated** labels on the same line below the text box. Temporary-folder Tk checks verified label placement, add/edit persistence, and reload; existing grid, pinning, and ordering checks also pass. Real settings and live data were not used.
 
 ## Immediate Next Actions
 

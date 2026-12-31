@@ -36,6 +36,12 @@ current checks cover. Stdlib only; run from the project root.
 - In the real 800×520 `MainApp` layout, the canvas is 751 px wide, cards are uniformly **177×110**, and the rightmost card ends at 743 px. At 600×520, cards are uniformly **127×110** and still fit. Four columns and row wrapping pass at both sizes.
 - A separate six-note standalone check confirmed uniform **180×110** cards at 800×520, including a pinned card. All checks used throwaway data; real settings and live app data were not used.
 
+## Covered in the current run (Note timestamps)
+
+- `py_compile app.py backup.py` passed. Functional Tk checks used a throwaway data folder; real settings and live app data were not used.
+- Legacy notes without timestamps receive a stable fallback from the notes file's modification time. New notes store equal `date_added` and `last_updated` values; editing text preserves `date_added`, updates `last_updated`, and both values survive save/reload.
+- The full view shows **Date added** and **Last updated** on the same line below the text box, right-aligned in gray `#666666` **Segoe UI 9 pt**. Existing grid, pinning, and ordering checks still pass.
+
 ## Covered in the current run (Notes tab)
 
 Isolated Tk and backup checks passed in throwaway data folders; `py_compile app.py backup.py` is clean. Real settings and live data were not used.
