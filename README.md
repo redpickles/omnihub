@@ -1,4 +1,4 @@
-# Version 0.9.0.3
+# Version 0.9.0.4
 
 # OmniHub
 
@@ -62,7 +62,7 @@ Keep multiline notes in a scrollable card grid.
 
 - **Add note…** opens a centered multiline editor with a full-width text area and Save/Cancel along the bottom; saving creates a new note, while cancel leaves the list unchanged.
 - Each card shows a whitespace-normalized, truncated preview. Click a card to expand it into a full-text view.
-- Full view has **Back to notes** and smaller **pen/edit** and **red ×/delete** icons at the top right. The delete icon matches To-do; editing reuses the same editor layout, and deleting asks for confirmation.
+- Full view has **Back to notes** and smaller **pin**, **pen/edit**, and **red ×/delete** icons at the top right. The pin icon matches To-do and toggles the note's pinned state. Pinned note cards and the full note view have a **#1769aa blue border**, matching pinned To-do text. The delete icon also matches To-do; editing reuses the same editor layout, and deleting asks for confirmation.
 - Notes are saved automatically in `notes.json` in the configured data folder and are included in backups.
 
 ### To-do

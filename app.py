@@ -14,7 +14,7 @@ Tabs:
     in the same folder if that exists, otherwise a generic folder icon. Double-click to
     launch the app.
   * Tools — small utility panels.
-  * Notes — multiline notes in a card grid, with full-view edit and delete actions.
+  * Notes — multiline notes in a card grid, with full-view pin, edit, and delete actions.
   * To-do — pending and completed items, persisted to todos.json.
   * Settings — choose the data folder where apps.json, folders.json, todos.json and notes.json are
     stored; all files are created automatically if they don't exist. Also
@@ -34,8 +34,9 @@ from tkinter import filedialog, font as tkfont, messagebox, simpledialog, ttk
 import backup
 
 APP_NAME = "OmniHub"
-VERSION = "0.9.0.3"  # single source of truth — bump here, nowhere else
+VERSION = "0.9.0.4"  # single source of truth — bump here, nowhere else
 LAST_UPDATED = "2026-12-31"  # date of the latest feature release (YYYY-MM-DD)
+PIN_COLOR = "#1769aa"
 CONFIG_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "folders.json")
 
 
@@ -246,7 +247,7 @@ NOTES_FILE = os.path.join(os.path.dirname(os.path.abspath(__file__)), "notes.jso
 
 
 def load_notes():
-    """Load notes from notes.json. Returns a list of {text}."""
+    """Load notes from notes.json. Returns a list of {text, pinned}."""
     if not os.path.exists(NOTES_FILE):
         return []
     try:
@@ -261,7 +262,7 @@ def load_notes():
             text = item.get("text")
             if not isinstance(text, str) or not text.strip():
                 continue
-            notes.append({"text": text})
+            notes.append({"text": text, "pinned": item.get("pinned") is True})
         return notes
     except (json.JSONDecodeError, OSError):
         return []
@@ -2461,6 +2462,15 @@ class ToolsTab:
         top.update_idletasks()
 
 
+def _draw_pin_icon(icon, pinned=False):
+    """Draw the pin shared by To-do and Notes pin actions."""
+    color = PIN_COLOR if pinned else "#555555"
+    icon.create_polygon(
+        4, 2, 12, 2, 12, 6, 9, 9, 9, 14, 7, 14, 7, 9, 4, 6,
+        fill=color, outline=""
+    )
+
+
 def _draw_delete_icon(icon):
     """Draw the red × shared by To-do and Notes delete actions."""
     icon.create_line(4, 4, 12, 12, fill="#a33", width=2)
@@ -2497,7 +2507,7 @@ class ToDoTab:
         style = ttk.Style(self.parent)
         background = style.lookup("TFrame", "background") or "#f0f0f0"
         style.configure("Done.TLabel", foreground="#666666")
-        style.configure("Pinned.TLabel", foreground="#1769aa")
+        style.configure("Pinned.TLabel", foreground=PIN_COLOR)
 
         self.canvas = tk.Canvas(
             list_frame, background=background, highlightthickness=0
@@ -2612,12 +2622,7 @@ class ToDoTab:
             row, width=16, height=16, background=background,
             highlightthickness=0, cursor="hand2"
         )
-        pinned = self.todos[index].get("pinned", False)
-        color = "#1769aa" if pinned else "#555555"
-        icon.create_polygon(
-            4, 2, 12, 2, 12, 6, 9, 9, 9, 14, 7, 14, 7, 9, 4, 6,
-            fill=color, outline=""
-        )
+        _draw_pin_icon(icon, self.todos[index].get("pinned", False))
         icon.bind(
             "<Button-1>",
             lambda event, index=index: self.toggle_pin(index),
@@ -2799,10 +2804,14 @@ class NotesTab:
         ).pack(side="left")
         actions = ttk.Frame(header)
         actions.pack(side="right")
+        self.pin_icon = self._make_action_icon(
+            actions, "pin", lambda: self.toggle_pin(self._selected_index)
+        )
+        self.pin_icon.pack(side="left")
         self.edit_icon = self._make_action_icon(
             actions, "edit", lambda: self.edit_note(self._selected_index)
         )
-        self.edit_icon.pack(side="left")
+        self.edit_icon.pack(side="left", padx=(6, 0))
         self.delete_icon = self._make_action_icon(
             actions, "delete", lambda: self.delete_note(self._selected_index)
         )
@@ -2818,6 +2827,8 @@ class NotesTab:
             background=self.CARD_BG,
             relief="flat",
             highlightthickness=0,
+            highlightbackground=PIN_COLOR,
+            highlightcolor=PIN_COLOR,
         )
         full_scrollbar = ttk.Scrollbar(
             body, orient="vertical", command=self.full_text.yview
@@ -2858,6 +2869,7 @@ class NotesTab:
             hint.grid(row=0, column=0)
         else:
             for index, note in enumerate(self.notes):
+                pinned = note.get("pinned", False)
                 card = tk.Frame(
                     self.inner,
                     width=self.CARD_W,
@@ -2865,6 +2877,9 @@ class NotesTab:
                     background=self.CARD_BG,
                     relief="solid",
                     borderwidth=1,
+                    highlightthickness=2 if pinned else 0,
+                    highlightbackground=PIN_COLOR,
+                    highlightcolor=PIN_COLOR,
                 )
                 card.grid_propagate(False)
                 preview = tk.Label(
@@ -2898,9 +2913,26 @@ class NotesTab:
         if not 0 <= index < len(self.notes):
             return
         self._selected_index = index
+        self._refresh_pin_icon()
+        self._update_full_border(self.notes[index].get("pinned", False))
         self._set_full_text(self.notes[index]["text"])
         self.grid_view.pack_forget()
         self.full_view.pack(fill="both", expand=True)
+
+    def _refresh_pin_icon(self):
+        pinned = (
+            self._selected_index is not None
+            and self.notes[self._selected_index].get("pinned", False)
+        )
+        self.pin_icon.delete("all")
+        _draw_pin_icon(self.pin_icon, pinned)
+
+    def _update_full_border(self, pinned):
+        self.full_text.configure(
+            highlightthickness=2 if pinned else 0,
+            highlightbackground=PIN_COLOR,
+            highlightcolor=PIN_COLOR,
+        )
 
     def show_grid(self):
         self.full_view.pack_forget()
@@ -2927,6 +2959,8 @@ class NotesTab:
                 fill="#555555", outline=""
             )
             icon.create_line(9, 5, 11, 7, fill=background, width=1)
+        elif kind == "pin":
+            _draw_pin_icon(icon)
         else:
             _draw_delete_icon(icon)
         icon.bind("<Button-1>", lambda event, command=command: command())
@@ -2936,7 +2970,7 @@ class NotesTab:
         text = NoteEditorDialog(self.parent, "New note").wait_for_result()
         if text is None:
             return
-        self.notes.append({"text": text})
+        self.notes.append({"text": text, "pinned": False})
         save_notes(self.notes)
         self.show_grid()
 
@@ -2952,6 +2986,15 @@ class NotesTab:
         save_notes(self.notes)
         self._refresh_grid()
         self.open_note(index)
+
+    def toggle_pin(self, index):
+        if not 0 <= index < len(self.notes):
+            return
+        self.notes[index]["pinned"] = not self.notes[index].get("pinned", False)
+        save_notes(self.notes)
+        self._refresh_pin_icon()
+        self._update_full_border(self.notes[index]["pinned"])
+        self._refresh_grid()
 
     def delete_note(self, index):
         if not 0 <= index < len(self.notes):

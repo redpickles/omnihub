@@ -43,10 +43,10 @@ Companion to `ai_state.md`. Details too verbose for working memory but costly to
 `notes.json`:
 
 ```json
-{"notes": [{"text": "A multiline note"}]}
+{"notes": [{"text": "A multiline note", "pinned": false}]}
 ```
 
-- Notes retain insertion order and their full text, including newlines. Loading skips malformed or whitespace-only entries.
+- Notes retain insertion order and their full text, including newlines. Loading skips malformed or whitespace-only entries. `pinned` is true only for JSON `true` and defaults to false for older notes.
 
 ## Icon Engine
 
@@ -115,7 +115,7 @@ Tk's `PhotoImage` cannot display `.ico`, so the ICO container is parsed by hand:
 ## Notes internals
 
 - `NotesTab` loads `notes.json` and displays fixed-size white cards in a responsive `tk.Canvas` grid. Each card binds its frame and preview label to `open_note(index)`; previews collapse whitespace and truncate at 120 characters with an ellipsis, while the stored text remains unchanged.
-- `open_note()` switches to a disabled, scrollable `tk.Text` full view. The header packs Back on the left and smaller 16×16 pen/edit and red ×/delete canvases on the right. The delete drawing is shared with To-do. Edit opens `NoteEditorDialog` with the current text; delete asks for confirmation before deleting. Add uses the same dialog with empty initial text.
+- `open_note()` switches to a disabled, scrollable `tk.Text` full view. The header packs Back on the left and smaller 16×16 pin, pen/edit, and red ×/delete canvases on the right, in that order. The pin and delete drawings are shared with To-do. Pin toggles and persists `pinned`; pinned cards and the full text view use a 2px `#1769aa` highlight border, the same color as pinned To-do labels. Edit opens `NoteEditorDialog` with the current text and preserves the pin state; delete asks for confirmation before deleting. Add uses the same dialog with empty initial text and starts unpinned.
 - `NoteEditorDialog` is a modal `tk.Toplevel` fixed at 520×360, centered in the main window. A bottom Save/Cancel row is packed before a full-width editor container; the scrollbar is packed before the expanding text widget so neither is hidden. It returns trimmed text or `None`; whitespace-only saves are rejected. Every mutation calls `save_notes()` and refreshes the appropriate view. `reload()` re-reads the file after data-folder changes or imports.
 
 ## Backup / Restore (`backup.py`)

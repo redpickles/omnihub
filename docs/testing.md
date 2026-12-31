@@ -12,6 +12,14 @@ current checks cover. Stdlib only; run from the project root.
 
 - Notes edit and delete canvases are both 16×16. The edit canvas contains a filled pointed pen polygon and cap line; the delete canvas has the same two red × line segments as the To-do delete canvas.
 
+## Covered in the current run (Notes pinning)
+
+- `py_compile app.py backup.py` passed. Functional Tk checks used a throwaway data folder; real settings and live app data were not used.
+- Legacy notes without `pinned` load as unpinned. Pin/unpin updates the saved JSON and survives `reload()`; invalid indexes are no-ops.
+- Full view packs Pin, Edit, and Delete in that order. The pin uses the shared To-do polygon and switches between gray and `#1769aa`.
+- Pinned cards and the full text view have 2px `#1769aa` highlight borders; unpinning removes them. Editing preserves the pin state, adding starts unpinned, and confirmed deletion still works.
+- Existing To-do pinning and its pinned-label color still pass regression checks.
+
 ## Covered in the current run (Notes tab)
 
 Isolated Tk and backup checks passed in throwaway data folders; `py_compile app.py backup.py` is clean. Real settings and live data were not used.
